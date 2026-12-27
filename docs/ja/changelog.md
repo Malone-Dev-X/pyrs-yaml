@@ -18,6 +18,14 @@ status: new
 
 #### 追加
 
+- **方言変換サーフェスが CLI ↔ バインディング間で完全に対応** —— `pyrs_yaml.from_ini`
+  が文字列からハブへの変換器に加わり(`pyq from-ini` と同一、reader の後勝ち重複処理と
+  新規ローカライズキー `ini-parse-error` を含む)、`YamlDocument.to_csv/to_ini/to_xml`
+  は `to_toml` と同様に `self.ast` へ直接書き出します。`MergedView` はスカラー根を
+  `len()` が失敗する `Mapping` として返さず `YamlTypeError` で拒否します。
+  `tests/test_cli_binding_parity.py` は変換動詞を `pyq` の `Command` 列挙から導出し、
+  今後の方言の静かな漂移を防ぎます。
+
 - **リリースノートが正規 changelog から導出されるようになった** —— `publish.yml` は
   `gh release create --generate-notes` を `scripts/release_notes.py --tag "$TAG" --notes-file`
   に置き換え、`CHANGELOG.md` から対象バージョンの折りたたみブロックと `<summary>` を抽出する

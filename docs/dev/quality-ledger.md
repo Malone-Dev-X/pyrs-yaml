@@ -16859,3 +16859,25 @@ the OIDC trusted-publishing requirement exposed by the GitHub owner rename and P
 immutability, so the v0.20.3 summary correction is understood to take effect in v0.20.4.
 No compiler pin or instruction-count baseline moved; the first live run of this route is the
 v0.20.4 tag.
+
+### (po) Function, logic and structure: close the dialect-surface drift with a derived parity gate (2026-12-26)
+
+A three-axis audit of the shipped v0.20.3 tree found one structural cause behind three visible
+gaps. `pyq`'s `Command` enum registers five `to-*` and five `from-*` conversion verbs, but
+`tests/test_cli_binding_parity.py` hand-listed only the four legacy dialects (JSON, JSONC,
+JSON5, TOML), so the CSV/INI/XML spokes were never measured. Under that blind spot the Python
+binding had no `from_ini` despite `pyq from-ini` using `pyrs_ini::ini_to_node`, the four locale
+error catalogs had `ini-serialize-error` but no `ini-parse-error`, and `YamlDocument` exposed
+`to_json*` / `to_toml` writing `self.ast` directly while `to_csv` / `to_ini` / `to_xml` existed
+only as module-level helpers that re-parsed YAML text. Independently, `MergedView` accepted a
+scalar-root document and then violated the `Mapping` protocol with a `TypeError` on `len()`.
+
+The repair closes all three axes: `from_ini` joins the binding and `__all__` (mapping the reader's
+last-wins dedup and localized `ini-parse-error` faithfully), `YamlDocument.to_csv/to_ini/to_xml`
+write `self.ast` directly through the same engines as their module-level twins, `MergedView`
+refuses a scalar root at construction with `YamlTypeError`, and the parity gate now derives its
+verb set from the Rust `Command` enum instead of a hand-written list - a new `to-*` / `from-*`
+verb cannot ship without its binding counterpart. The committed `.pyi` was regenerated through
+the declared maturin route rather than edited by hand. No instruction-count baseline, compiler
+pin or published version moved; the five changelogs and the measured Python test-function count
+were updated in the same changeset.

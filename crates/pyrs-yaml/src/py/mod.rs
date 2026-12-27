@@ -230,6 +230,8 @@ mod pyrs_yaml {
     #[pymodule_export]
     pub(crate) use super::functions::from_dict;
     #[pymodule_export]
+    pub(crate) use super::functions::from_ini;
+    #[pymodule_export]
     pub(crate) use super::functions::from_json;
     #[pymodule_export]
     pub(crate) use super::functions::from_json5;

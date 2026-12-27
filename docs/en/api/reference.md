@@ -177,6 +177,14 @@ Convert a Python dict to YAML string. Also accepts `numpy.ndarray` as a value in
 from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
+#### `from_ini()`
+
+Convert INI text to a YAML string, mirroring `pyq from-ini`. Values are quoted so they never retype; duplicate sections/keys follow last-wins semantics.
+
+```python
+from_ini(ini: str) -> str
+```
+
 #### `from_json()`
 
 Convert a JSON string to YAML string.
@@ -747,6 +755,7 @@ Rendered by `mkdocstrings` from the library's own docstrings and generated type 
         - safe_dump
         - dump_file
         - from_dict
+        - from_ini
         - from_json
         - from_jsonc
         - from_json5

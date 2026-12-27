@@ -1105,6 +1105,51 @@ impl YamlDocument {
         })
     }
 
+    /// Serialize the document to CSV/TSV text via the native engine, writing
+    /// `self.ast` directly without a `to_yaml()`-then-re-parse round-trip.
+    /// Rejects shapes CSV cannot hold (a scalar document, a mapping inside a
+    /// cell, a row whose columns differ) with `csv-serialize-error`.
+    #[pyo3(signature = (delimiter: "str" = ",") -> "str")]
+    fn to_csv(&self, delimiter: &str) -> PyResult<String> {
+        let options = pyrs_csv::CsvOptions {
+            delimiter: crate::py::functions::csv_delimiter(delimiter)?,
+            ..pyrs_csv::CsvOptions::default()
+        };
+        pyrs_csv::to_csv_text_with_options(&self.ast, &options).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "csv-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
+    }
+
+    /// Serialize the document to INI text via the native engine, writing
+    /// `self.ast` directly. The hub shape is a mapping of sections of string
+    /// values; unspellable shapes are refused with `ini-serialize-error`.
+    #[pyo3(signature = () -> "str")]
+    fn to_ini(&self) -> PyResult<String> {
+        pyrs_ini::to_ini(&self.ast).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "ini-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
+    }
+
+    /// Serialize the document to XML text via the native engine, writing
+    /// `self.ast` directly. The hub shape is one mapping whose scalar key is
+    /// the root element name; unspellable shapes are refused with
+    /// `xml-serialize-error`.
+    #[pyo3(signature = () -> "str")]
+    fn to_xml(&self) -> PyResult<String> {
+        pyrs_xml::to_xml(&self.ast).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "xml-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
+    }
+
     /// Validate the document against a JSON Schema.
     ///
     /// The schema is either a mapping or the JSON text of one: a `str` argument is

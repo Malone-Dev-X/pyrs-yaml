@@ -191,6 +191,14 @@ safe_dumps(data: dict[str, Any] | list[Any] | ndarray) -> str
 from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
+### `from_ini()`
+
+将 INI 文本转换为 YAML 字符串，与 `pyq from-ini` 一致。值均加引号以免类型重解析；重复 section/key 采用后写覆盖。
+
+```python
+from_ini(ini: str) -> str
+```
+
 ### `from_json()`
 
 将 JSON 字符串转换为 YAML 字符串。
@@ -738,6 +746,7 @@ __version__ = "0.20.3"
         - safe_dump
         - dump_file
         - from_dict
+        - from_ini
         - from_json
         - from_jsonc
         - from_json5

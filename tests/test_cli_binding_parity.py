@@ -26,11 +26,15 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import importlib.util
+import re
 import types
+from pathlib import Path
 
 import pytest
 
 import pyrs_yaml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ── CLI command inventory ─────────────────────────────────────────────────
 # Names of every registered CLI command (see python/pyrs_yaml/cli/app.py).
@@ -116,40 +120,88 @@ def test_the_fixture_never_resolves_the_app_to_the_submodule(cli_app):
 
 
 # ── Format conversion parity ────────────────────────────────────────────────
-# Each CLI `to-X` / `from-X` must have a matching binding surface. `to-X`
-# routes through `YamlDocument.to_X()`; `from-X` through the top-level
-# `from_X` string-to-string converter; and (where the loader family applies)
-# a direct-to-Python `load_X`.
+# Every `to-X` / `from-X` verb in `pyq`'s `Command` enum must have a matching
+# binding surface: `to-X` routes through `YamlDocument.to_X()` on the AST
+# (plus a module-level `to_X(yaml_str)` where declared), `from-X` through the
+# top-level `from_X` string-to-string converter. The verb set is *derived*
+# from the Rust enum rather than hand-listed: the old four-dialect list in
+# this file never covered CSV/INI/XML, so `pyq from-ini` shipped with no
+# `pyrs_yaml.from_ini` and `YamlDocument.to_csv/to_ini/to_xml` stayed absent
+# while every gate was green.
 
-_FORMAT_CONVERSIONS = [
-    # (cli-name, doc-method, top-level-from-X, top-level-load-X or None)
-    ("to-json", "to_json", None, None),
-    ("from-json", None, "from_json", "load_json"),
-    ("to-toml", "to_toml", None, None),
-    ("from-toml", None, "from_toml", "load_toml"),
-    ("to-jsonc", "to_jsonc", None, None),
-    ("from-jsonc", None, "from_jsonc", "load_jsonc"),
-    ("to-json5", "to_json5", None, None),
-    ("from-json5", None, "from_json5", "load_json5"),
-]
+_EXPECTED_CONVERSIONS = frozenset(
+    {
+        "to-json",
+        "to-toml",
+        "to-xml",
+        "to-ini",
+        "to-csv",
+        "from-json",
+        "from-toml",
+        "from-xml",
+        "from-ini",
+        "from-csv",
+    }
+)
+
+_MODULE_TO = {
+    "to-toml": "to_toml",
+    "to-xml": "to_xml",
+    "to-ini": "to_ini",
+    "to-csv": "to_csv",
+}
+
+_MODULE_LOAD = {
+    "from-json": "load_json",
+    "from-jsonc": "load_jsonc",
+    "from-json5": "load_json5",
+    "from-toml": "load_toml",
+    "from-ini": "load_ini",
+    "from-csv": "load_csv",
+    "from-xml": "load_xml",
+}
 
 
-@pytest.mark.parametrize("cli_name,doc_method,from_name,load_name", _FORMAT_CONVERSIONS)
-def test_cli_format_verb_has_binding_counterpart(cli_name, doc_method, from_name, load_name):
-    """Every CLI format verb has its documented binding counterpart."""
-    if doc_method is not None:
-        assert hasattr(pyrs_yaml.YamlDocument, doc_method), f"`YamlDocument.{doc_method}` missing (CLI: {cli_name})"
-    if from_name is not None:
-        assert hasattr(pyrs_yaml, from_name), f"`pyrs_yaml.{from_name}` missing (CLI: {cli_name})"
-        assert from_name in pyrs_yaml.__all__, f"`{from_name}` not re-exported in __all__"
-    if load_name is not None:
-        assert hasattr(pyrs_yaml, load_name), f"`pyrs_yaml.{load_name}` missing (CLI: {cli_name})"
-        assert load_name in pyrs_yaml.__all__, f"`{load_name}` not re-exported in __all__"
+def _pyq_conversion_verbs() -> set[str]:
+    """Read the `to-*` / `from-*` subcommands off `pyq`'s `Command` enum."""
+    source = (REPO_ROOT / "crates" / "pyrs-yaml-cli" / "src" / "lib.rs").read_text(encoding="utf-8")
+    match = re.search(r"pub enum Command \{(.*?)\n\}", source, re.DOTALL)
+    assert match is not None, "crates/pyrs-yaml-cli/src/lib.rs: no Command enum to measure"
+    variants = re.findall(r"^    ([A-Z][A-Za-z0-9]*)\b", match.group(1), re.MULTILINE)
+    assert variants, "Command enum has no variants to measure"
+    kebab = [re.sub(r"(?<!^)(?=[A-Z])", "-", name).lower() for name in variants]
+    return {name for name in kebab if name.startswith(("to-", "from-"))}
+
+
+def test_cli_format_verb_has_binding_counterpart():
+    """Every CLI conversion verb, derived from Command, has a binding counterpart."""
+    verbs = _pyq_conversion_verbs()
+    assert verbs == _EXPECTED_CONVERSIONS, (
+        f"conversion verb drift: missing={sorted(_EXPECTED_CONVERSIONS - verbs)}, "
+        f"new={sorted(verbs - _EXPECTED_CONVERSIONS)}"
+    )
+    for cli_name in sorted(verbs):
+        stem = cli_name.replace("-", "_")
+        if cli_name.startswith("to-"):
+            assert hasattr(pyrs_yaml.YamlDocument, stem), f"`YamlDocument.{stem}` missing (CLI: {cli_name})"
+            module_name = _MODULE_TO.get(cli_name)
+            if module_name:
+                assert hasattr(pyrs_yaml, module_name) and module_name in pyrs_yaml.__all__, (
+                    f"`pyrs_yaml.{module_name}` missing (CLI: {cli_name})"
+                )
+        else:
+            assert hasattr(pyrs_yaml, stem) and stem in pyrs_yaml.__all__, (
+                f"`pyrs_yaml.{stem}` missing (CLI: {cli_name})"
+            )
+            load_name = _MODULE_LOAD[cli_name]
+            assert hasattr(pyrs_yaml, load_name) and load_name in pyrs_yaml.__all__, (
+                f"`pyrs_yaml.{load_name}` missing (CLI: {cli_name})"
+            )
 
 
 def test_load_family_symmetry():
-    """All four load_* siblings coexist — no partial coverage in the family."""
-    for name in ("load_json", "load_jsonc", "load_json5", "load_toml"):
+    """Every load_* sibling in the conversion family coexists."""
+    for name in sorted(set(_MODULE_LOAD.values())):
         assert hasattr(pyrs_yaml, name), f"{name} missing from module"
         assert name in pyrs_yaml.__all__, f"{name} missing from __all__"
 
@@ -191,10 +243,21 @@ def test_binding_round_trip_covers_every_cli_format_pair():
     for meth in ("to_json", "to_jsonc", "to_json5", "to_toml"):
         text = getattr(doc, meth)()
         assert isinstance(text, str) and text
+    # The AST-direct methods for the newer spokes agree with the module-level
+    # helpers that parse YAML text before writing.
+    for shape_yaml, method, helper in (
+        ('s:\n  a: "1"\n', "to_ini", "to_ini"),
+        ('r:\n  +@a: "1"\n', "to_xml", "to_xml"),
+        ('- a: "1"\n  b: "2"\n', "to_csv", "to_csv"),
+    ):
+        shape_doc = pyrs_yaml.parse(shape_yaml)
+        assert getattr(shape_doc, method)() == getattr(pyrs_yaml, helper)(shape_yaml)
     # from-X returns YAML text that parse() re-accepts byte-for-byte.
     json_text = doc.to_json()
     assert pyrs_yaml.parse(pyrs_yaml.from_json(json_text)).to_json() == json_text
     toml_text = doc.to_toml()
     assert pyrs_yaml.parse(pyrs_yaml.from_toml(toml_text)).to_toml() == toml_text
+    ini_text = pyrs_yaml.parse('s:\n  a: "1"\n').to_ini()
+    assert pyrs_yaml.parse(pyrs_yaml.from_ini(ini_text)).to_ini() == ini_text
     # load_* siblings produce the same Python values as `from_X -> safe_load`.
     assert pyrs_yaml.load_json(json_text) == pyrs_yaml.safe_load(pyrs_yaml.from_json(json_text))

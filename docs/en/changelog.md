@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Added
 
+- **Dialect conversion surfaces reach full CLI ↔ binding parity** — `pyrs_yaml.from_ini`
+  joins the string-to-string hub converters (mirroring `pyq from-ini`, with the reader's
+  last-wins dedup and the new localized `ini-parse-error` catalog key), and
+  `YamlDocument.to_csv/to_ini/to_xml` write `self.ast` directly like `to_toml`.
+  `MergedView` now refuses a scalar root with `YamlTypeError` instead of returning a
+  `Mapping` that fails `len()`. `tests/test_cli_binding_parity.py` derives its conversion
+  verb set from `pyq`'s `Command` enum so future spokes cannot drift unmeasured.
+
 - **Release notes now come from the canonical changelog** — `publish.yml` replaced
   `gh release create --generate-notes` with `scripts/release_notes.py --tag "$TAG" --notes-file`,
   which extracts the folded released block and `<summary>` from `CHANGELOG.md` (exit 2 when the

@@ -12,6 +12,8 @@ from typing import Any, Mapping, Sequence
 
 from typing_extensions import override
 
+from .pyrs_yaml import YamlTypeError
+
 
 class MergedView(Mapping[str, Any]):
     """Read-only view of a YAML document with merge keys resolved.
@@ -25,8 +27,13 @@ class MergedView(Mapping[str, Any]):
         data = document.to_dict()
         if isinstance(data, list):
             self._data = {i: item for i, item in enumerate(data)}
-        else:
+        elif isinstance(data, dict):
             self._data = data
+        else:
+            # A scalar document is valid YAML but cannot satisfy the Mapping
+            # protocol: constructing a view that fails len()/iter() later left
+            # a broken object in the caller's hands. Fail at the boundary.
+            raise YamlTypeError("MergedView requires a mapping or sequence root")
 
     @override
     def __getitem__(self, key) -> Any:

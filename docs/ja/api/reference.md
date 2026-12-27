@@ -188,6 +188,14 @@ Python dict を YAML 文字列に変換します。dict の値として `numpy.n
 from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
+### `from_ini()`
+
+INI テキストを YAML 文字列へ変換します(`pyq from-ini` と同一)。値は引用符で保持され、重複セクション/キーは後勝ちです。
+
+```python
+from_ini(ini: str) -> str
+```
+
 ### `from_json()`
 
 JSON 文字列を YAML 文字列に変換します。
@@ -750,6 +758,7 @@ __version__ = "0.20.3"
         - safe_dump
         - dump_file
         - from_dict
+        - from_ini
         - from_json
         - from_jsonc
         - from_json5

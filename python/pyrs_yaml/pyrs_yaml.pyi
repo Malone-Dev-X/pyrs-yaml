@@ -296,9 +296,22 @@ class YamlDocument:
         """
         Return the current YAML source string.
         """
+    def to_csv(self, /, delimiter: "str" = ",") -> "str":
+        """
+        Serialize the document to CSV/TSV text via the native engine, writing
+        `self.ast` directly without a `to_yaml()`-then-re-parse round-trip.
+        Rejects shapes CSV cannot hold (a scalar document, a mapping inside a
+        cell, a row whose columns differ) with `csv-serialize-error`.
+        """
     def to_dict(self, /) -> Any:
         """
         Convert the document to a Python dict/list, resolving anchor references.
+        """
+    def to_ini(self, /) -> "str":
+        """
+        Serialize the document to INI text via the native engine, writing
+        `self.ast` directly. The hub shape is a mapping of sections of string
+        values; unspellable shapes are refused with `ini-serialize-error`.
         """
     def to_json(self, /, indent: "int" = 2) -> "str":
         """
@@ -338,6 +351,13 @@ class YamlDocument:
         document reaches TOML without the `to_yaml()`-then-re-parse round-trip
         that the module-level `to_toml(yaml_str)` helper implies. Errors when
         the root is not a table (TOML has no top-level scalar/array form).
+        """
+    def to_xml(self, /) -> "str":
+        """
+        Serialize the document to XML text via the native engine, writing
+        `self.ast` directly. The hub shape is one mapping whose scalar key is
+        the root element name; unspellable shapes are refused with
+        `xml-serialize-error`.
         """
     def to_yaml(self, /) -> str:
         """
@@ -467,6 +487,17 @@ def from_dict(data: "dict[str, Any] | list[Any]", share_aliases: "bool" = False)
     Convert a Python dict/list to a YAML string (auto-selects block/flow style).
 
     A tuple is read as a sequence; see [`safe_dump`] for `share_aliases`.
+    """
+
+def from_ini(ini: "str") -> "str":
+    """
+    Convert INI text to a YAML string. The writer counterpart is `to_ini`.
+
+    Mirrors `pyq from-ini`: section and key order is preserved, every value is
+    quoted so that strings are never re-resolved as YAML types, duplicate
+    sections and keys follow last-wins `NodeMap` semantics, and malformed
+    lines (a key before any section, a line without `=` or `:`) are refused
+    with the localized `ini-parse-error`.
     """
 
 def from_json(json_str: "str") -> "str":
