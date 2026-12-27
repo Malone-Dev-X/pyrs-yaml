@@ -16881,3 +16881,24 @@ verb cannot ship without its binding counterpart. The committed `.pyi` was regen
 the declared maturin route rather than edited by hand. No instruction-count baseline, compiler
 pin or published version moved; the five changelogs and the measured Python test-function count
 were updated in the same changeset.
+
+### (pp) The Python CLI's multi-document JSON path bypassed the native writer (2026-12-27)
+
+A second audit after `(po)` looked at behaviour behind the verb surface, not just names.
+`python/pyrs_yaml/cli/app.py::to_json_cmd` used `doc.to_json(indent)` for one document but
+`json.dumps([doc.to_dict() for doc in docs], indent)` for `-A`: that path emitted non-RFC-8259
+`Infinity` for `.inf` and dropped comment/format notes, disagreeing with both
+`YamlDocument.to_json()` and `pyq to-json -A`, and it let `YamlSerializeError` escape as a raw
+traceback instead of the `_io.fail` contract the other `to-*` verbs honour. The single-document
+`to-json` path also lacked the `YamlSerializeError` catch. Both now route every document through
+the native writer and assemble the array textually, with `fail()` on refusal; the new tests in
+`tests/test_cli.py` pin both `-A` and single-document refusal. Structurally, the four module-level
+`to_*` helpers in `crates/pyrs-yaml/src/py/functions.rs` shared an identical four-line
+`parse_with_options` + error-mapping block; that is now one `parse_hub_node` called inside each
+existing `py.detach`, so the GIL boundary and schema resolution stay unchanged. The `from_ini`
+error test now asserts the interpolated `%{detail}` rather than only the exception type, which
+would have caught a stale i18n catalog key. Four-locale INI guides name `pyrs_yaml.from_ini`.
+CI also surfaced a flaky CSV property oracle: the `[A-Za-z]...` generator
+could emit `nan`/`inf`/`null`/`true`/`false`, which `load_csv` infers under the core schema
+while the test asserted raw strings. Five roots are now filtered out of the grammar.
+No compiler pin, instruction-count baseline or published version moved.

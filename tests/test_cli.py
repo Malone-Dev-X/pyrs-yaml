@@ -430,6 +430,20 @@ def test_to_json_all_docs_array(capsys, monkeypatch):
     assert json.loads(capsys.readouterr().out) == [{"a": 1}, {"b": [2]}]
 
 
+@pytest.mark.parametrize("flags", [[], ["-A"]], ids=["single", "all-docs"])
+def test_to_json_refuses_non_finite_like_the_native_writer(capsys, monkeypatch, flags):
+    """`to-json -A` used `json.dumps(doc.to_dict())`, emitting non-RFC-8259
+    `Infinity` while the single-doc path and `pyq to-json -A` refused it."""
+    src = "a: .inf\n" if not flags else "a: .inf\n---\nb: 1\n"
+    feed_stdin(monkeypatch, src)
+    with pytest.raises(SystemExit) as exc:
+        run("to-json", *flags)
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert "json-cannot-represent-non-finite" in captured.err
+    assert "Infinity" not in captured.out
+
+
 def test_validate_all_docs_reports_document_index(tmp_path, capsys, monkeypatch):
     schema = tmp_path / "schema.yaml"
     schema.write_text(VALIDATE_SCHEMA, encoding="utf-8")

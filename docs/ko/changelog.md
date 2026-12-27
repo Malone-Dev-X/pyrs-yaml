@@ -18,6 +18,13 @@ status: new
 
 #### 추가
 
+- **Python CLI의 `to-json -A`가 네이티브 JSON writer를 사용** —— 다중 문서 경로가
+  `json.dumps(doc.to_dict())`를 사용해 RFC 8259 비준수 `Infinity`를 출력하고 주석을 잃는
+  반면 `YamlDocument.to_json`과 `pyq to-json -A`는 비유한 부동소수를 거부했습니다.
+  이제 모든 문서가 `doc.to_json(indent)`를 거치고 `YamlSerializeError`는 CLI `fail`
+  경로로 보고됩니다. `crates/pyrs-yaml/src/py/functions.rs`의 네 `to_*`는
+  `parse_hub_node`를 공유합니다.
+
 - **방언 변환 표면이 CLI ↔ 바인딩 간 완전히 일치함** —— `pyrs_yaml.from_ini`가
   문자열-허브 변환기에 추가되어(`pyq from-ini`와 동일, reader의 마지막 값 우선 규칙과
   새 로컬라이즈 키 `ini-parse-error` 포함), `YamlDocument.to_csv/to_ini/to_xml`은

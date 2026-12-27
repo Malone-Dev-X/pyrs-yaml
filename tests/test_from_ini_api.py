@@ -38,8 +38,13 @@ def test_from_ini_quotes_values_so_they_never_retype():
     ids=["before-section", "malformed-line"],
 )
 def test_from_ini_refuses_malformed_input_with_parse_error(ini):
-    with pytest.raises(pyrs_yaml.YamlParseError):
+    with pytest.raises(pyrs_yaml.YamlParseError) as caught:
         pyrs_yaml.from_ini(ini)
+    # The localized `ini-parse-error` catalog must interpolate %{detail}; a
+    # missing key would emit the bare key name instead of the reader's reason.
+    message = str(caught.value)
+    assert message != "ini-parse-error"
+    assert "INI key before any section" in message or "malformed INI line" in message
 
 
 def test_from_ini_follows_the_readers_last_wins_dedup():

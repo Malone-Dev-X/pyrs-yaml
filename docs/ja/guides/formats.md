@@ -231,6 +231,8 @@ ini_text = pyrs_yaml.to_ini(yaml_text)
   欠落は `ValueError` を送出;
 - すべての値は文字列です。型が必要なら自前で変換するか、YAML 経由で;
 - CLI は `pyq from-ini` で読み、`pyq to-ini` でハブを書き戻します;
+- `pyrs_yaml.from_ini` は `pyq from-ini` と同一(YAML ハブ Text、重複は後勝ち)で、
+  `load_ini` はより厳格な configparser ベースの辞書読み取りです;
 - 書き込めない形状（非マッピングのルート、シーケンス、改行を含むキーや値）は
   `ini-serialize-error` の `E-INI-001`..`E-INI-004` で拒否されます;
 - バイト単位の往復は明示的に**約束しません**: 行全体の `;` コメント、`=` と `:` の

@@ -20,6 +20,12 @@ status: new
 
 #### 新增
 
+- **Python CLI 的 `to-json -A` 改用原生 JSON writer** —— 多文档路径此前用
+  `json.dumps(doc.to_dict())`，会输出非 RFC 8259 的 `Infinity` 并丢失注释，而
+  `YamlDocument.to_json` 与 `pyq to-json -A` 均拒绝非有限浮点。现在每个文档都经
+  `doc.to_json(indent)` 写出，并通过 CLI `fail` 路径报告 `YamlSerializeError`；
+  `crates/pyrs-yaml/src/py/functions.rs` 的四个模块级 `to_*` 也共用 `parse_hub_node`。
+
 - **方言转换接口实现 CLI ↔ 绑定层完整对齐** —— 新增 `pyrs_yaml.from_ini` 字符串到枢纽
   转换器（与 `pyq from-ini` 一致，沿用 reader 的后写覆盖语义与新加的本地化
   `ini-parse-error` 键）；`YamlDocument.to_csv/to_ini/to_xml` 与 `to_toml` 一样直接写

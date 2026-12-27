@@ -233,6 +233,8 @@ ini_text = pyrs_yaml.to_ini(yaml_text)
   중복 키나 섹션 헤더 누락은 `ValueError`를 발생시킵니다;
 - 모든 값은 문자열입니다. 타입이 필요하면 직접 변환하거나 YAML을 거치세요;
 - CLI는 `pyq from-ini`로 읽고 `pyq to-ini`로 허브를 다시 씁니다;
+- `pyrs_yaml.from_ini`는 `pyq from-ini`와 동일(YAML 허브 텍스트, 중복은 마지막 값 우선)하며
+  `load_ini`는 더 엄격한 configparser 기반 딕셔너리 판독기입니다;
 - 쓸 수 없는 형태(매핑이 아닌 루트, 시퀀스, 줄바꿈을 포함한 키나 값)는
   `ini-serialize-error`의 `E-INI-001`..`E-INI-004`로 거부됩니다;
 - 바이트 단위 왕복은 명시적으로 **보장하지 않습니다**: 주석 줄 전체, `=` 또는 `:`의

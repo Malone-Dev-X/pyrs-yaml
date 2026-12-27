@@ -25,9 +25,14 @@ pytestmark = pytest.mark.slow
 
 MAX = dict(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
-# Starting with a letter keeps a generated field out of the YAML core schema's numeric and boolean
-# lexemes; the fixed point below is about bytes, not about how a typed cell is spelled.
-field = st.from_regex(r"[A-Za-z][A-Za-z0-9_-]{0,9}", fullmatch=True)
+# Starting with a letter keeps a generated field out of the YAML core schema's numeric lexemes,
+# but five letter-only words still resolve to non-strings under that schema (`.nan`-style floats,
+# null and booleans): `load_csv` infers them, so the raw-string oracle below would disagree.
+# Filter those five roots out; the fixed point is about bytes, not about how a typed cell is spelled.
+_CORE_SCALAR_WORDS = frozenset({"nan", "inf", "null", "true", "false"})
+field = st.from_regex(r"[A-Za-z][A-Za-z0-9_-]{0,9}", fullmatch=True).filter(
+    lambda s: s.lower() not in _CORE_SCALAR_WORDS
+)
 
 
 def _rows_for(columns: tuple[str, ...]):
