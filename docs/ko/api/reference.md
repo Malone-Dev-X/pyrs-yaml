@@ -188,6 +188,14 @@ Python dict를 YAML 문자열로 변환합니다. dict 값으로 `numpy.ndarray`
 from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
+### `from_ini()`
+
+INI 텍스트를 YAML 문자열로 변환합니다(`pyq from-ini`와 동일). 값은 인용되어 재해석되지 않으며 중복 섹션/키는 마지막 값이 우선합니다.
+
+```python
+from_ini(ini: str) -> str
+```
+
 ### `from_json()`
 
 JSON 문자열을 YAML 문자열로 변환합니다.
@@ -749,6 +757,7 @@ __version__ = "0.20.3"
         - safe_dump
         - dump_file
         - from_dict
+        - from_ini
         - from_json
         - from_jsonc
         - from_json5

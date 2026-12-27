@@ -20,6 +20,13 @@ status: new
 
 #### 新增
 
+- **方言转换接口实现 CLI ↔ 绑定层完整对齐** —— 新增 `pyrs_yaml.from_ini` 字符串到枢纽
+  转换器（与 `pyq from-ini` 一致，沿用 reader 的后写覆盖语义与新加的本地化
+  `ini-parse-error` 键）；`YamlDocument.to_csv/to_ini/to_xml` 与 `to_toml` 一样直接写
+  `self.ast`。`MergedView` 现对标量根直接抛 `YamlTypeError`，不再返回 `len()` 失败的
+  `Mapping`。`tests/test_cli_binding_parity.py` 改为从 `pyq` 的 `Command` 枚举派生转换
+  动词，防止后续方言再次静默漂移。
+
 - **发布说明现从规范 changelog 派生** —— `publish.yml` 用
   `scripts/release_notes.py --tag "$TAG" --notes-file` 取代 `gh release create --generate-notes`，
   从 `CHANGELOG.md` 提取对应版本的折叠块与 `<summary>`（标签、折叠、摘要或正文缺失时退出 2）。

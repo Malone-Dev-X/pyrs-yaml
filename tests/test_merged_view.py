@@ -57,6 +57,13 @@ class TestMergedView:
         assert mv[1] == "b"
         assert mv[2] == "c"
 
+    @pytest.mark.parametrize("scalar", ["42", "null", "true", "'hello'"], ids=["int", "null", "bool", "str"])
+    def test_merged_view_scalar_root_fails_at_the_boundary(self, scalar):
+        """A scalar document cannot satisfy Mapping; refuse it instead of
+        returning a view whose len()/iter() explodes later."""
+        with pytest.raises(pyrs_yaml.YamlTypeError, match="mapping or sequence root"):
+            pyrs_yaml.parse(scalar).merged()
+
 
 class TestDocVersion:
     """Test document metadata (v0.8.0 Phase 4)."""

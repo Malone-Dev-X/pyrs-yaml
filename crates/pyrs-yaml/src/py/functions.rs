@@ -1011,7 +1011,7 @@ pub(crate) fn load_toml(py: Python, toml_str: &str) -> PyResult<Py<PyAny>> {
 /// The engine has four separators and the argument is one character, so
 /// anything else is refused rather than quietly treated as "some separator":
 /// a separator the writer cannot spell back would break the round trip.
-fn csv_delimiter(delimiter: &str) -> PyResult<pyrs_csv::Delimiter> {
+pub(crate) fn csv_delimiter(delimiter: &str) -> PyResult<pyrs_csv::Delimiter> {
     let mut chars = delimiter.chars();
     let named = match (chars.next(), chars.next()) {
         (Some(ch), None) => pyrs_csv::Delimiter::from_char(ch),
@@ -1076,6 +1076,27 @@ pub(crate) fn from_xml(py: Python, xml_str: &str, comments: bool, pi: bool) -> P
         let node = pyrs_xml::from_xml_with_options(xml_str, &options).map_err(|e| {
             YamlParseError::new_err(format_i18n_error(
                 "xml-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
+}
+
+#[pyfunction]
+#[pyo3(signature = (ini: "str") -> "str")]
+/// Convert INI text to a YAML string. The writer counterpart is `to_ini`.
+///
+/// Mirrors `pyq from-ini`: section and key order is preserved, every value is
+/// quoted so that strings are never re-resolved as YAML types, duplicate
+/// sections and keys follow last-wins `NodeMap` semantics, and malformed
+/// lines (a key before any section, a line without `=` or `:`) are refused
+/// with the localized `ini-parse-error`.
+pub(crate) fn from_ini(py: Python, ini: &str) -> PyResult<String> {
+    py.detach(|| {
+        let node = pyrs_ini::ini_to_node(ini).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "ini-parse-error",
                 &[("detail", &e.to_string())],
             ))
         })?;

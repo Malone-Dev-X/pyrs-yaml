@@ -18,6 +18,14 @@ status: new
 
 #### 추가
 
+- **방언 변환 표면이 CLI ↔ 바인딩 간 완전히 일치함** —— `pyrs_yaml.from_ini`가
+  문자열-허브 변환기에 추가되어(`pyq from-ini`와 동일, reader의 마지막 값 우선 규칙과
+  새 로컬라이즈 키 `ini-parse-error` 포함), `YamlDocument.to_csv/to_ini/to_xml`은
+  `to_toml`처럼 `self.ast`를 직접 기록합니다. `MergedView`는 스칼라 루트에 대해
+  `len()`이 실패하는 `Mapping`을 반환하지 않고 `YamlTypeError`로 거부합니다.
+  `tests/test_cli_binding_parity.py`는 변환 동사를 `pyq`의 `Command` 열거형에서 도출해
+  이후 방언의 조용한 불일치를 막습니다.
+
 - **릴리스 노트가 정식 changelog에서 도출됨** —— `publish.yml`이
   `gh release create --generate-notes`를 `scripts/release_notes.py --tag "$TAG" --notes-file`로
   교체해 `CHANGELOG.md`에서 해당 버전의 접힌 블록과 `<summary>`를 추출한다(태그·접기·요약·본문
