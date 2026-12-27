@@ -214,6 +214,8 @@ ini_text = pyrs_yaml.to_ini(yaml_text)
   `configparser.RawConfigParser` 语义 — 重复键或缺少节头会抛 `ValueError`；
 - 所有值都是字符串；需要类型时自行转换，或先经 YAML 中转；
 - `pyq from-ini` 读取 INI，`pyq to-ini` 把枢纽写回；
+- `pyrs_yaml.from_ini` 与 `pyq from-ini` 一致（返回 YAML 枢纽文本，重复项后写覆盖），
+  而 `load_ini` 是更严格的 configparser 字典读取器；
 - 无法写回的枢纽形状（非映射根节点、序列、含换行的键或值）会通过
   `ini-serialize-error` 以 `E-INI-001`..`E-INI-004` 拒绝；
 - 明确**不承诺**逐字节往返：整行 `;` 注释、`=` 与 `:` 的选择及任意周边空白、缩进续行、

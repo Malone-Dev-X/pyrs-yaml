@@ -7,7 +7,9 @@ use std::ops::ControlFlow;
 
 use pyo3::prelude::*;
 
+use crate::ast::CustomNode;
 use crate::parser::EventSink;
+use crate::parser::yaml::Schema;
 use crate::py::convert::{
     directive_to_emit, format_i18n_error, negotiate_schema, node_to_pyobject_simple, parse_schema,
 };
@@ -955,6 +957,16 @@ pub(crate) fn from_toml(py: Python, toml_str: &str) -> PyResult<String> {
     })
 }
 
+/// Parse the hub YAML for a module-level `to_*` writer.
+///
+/// The schema is resolved under the GIL at the call site; parsing and the
+/// dialect writer share one `py.detach` so the whole conversion runs off the
+/// event loop thread without holding the GIL.
+fn parse_hub_node(yaml: &str, schema: Schema) -> PyResult<CustomNode> {
+    crate::parser::parse_with_options(yaml, true, schema, 1000, DuplicateKeys::AsIs)
+        .map_err(|e| parse_error_to_py_err(e, yaml, 1000))
+}
+
 #[pyfunction]
 #[pyo3(signature = (yaml: "str", schema: "str" = "core") -> "str")]
 /// Render a YAML document as TOML text. Rejects shapes TOML cannot hold
@@ -964,9 +976,7 @@ pub(crate) fn to_toml(py: Python, yaml: &str, schema: &str) -> PyResult<String> 
     let schema_enum = parse_schema(schema)?;
     let schema_clone = schema_enum.clone();
     py.detach(|| {
-        let node =
-            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        let node = parse_hub_node(yaml, schema_clone)?;
         pyrs_toml::to_toml(&node).map_err(|e| {
             YamlSerializeError::new_err(format_i18n_error(
                 "toml-serialize-error",
@@ -1115,9 +1125,7 @@ pub(crate) fn to_xml(py: Python, yaml: &str) -> PyResult<String> {
     let schema_enum = parse_schema("core")?;
     let schema_clone = schema_enum.clone();
     py.detach(|| {
-        let node =
-            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        let node = parse_hub_node(yaml, schema_clone)?;
         pyrs_xml::to_xml(&node).map_err(|e| {
             YamlSerializeError::new_err(format_i18n_error(
                 "xml-serialize-error",
@@ -1141,9 +1149,7 @@ pub(crate) fn to_ini(py: Python, yaml: &str) -> PyResult<String> {
     let schema_enum = parse_schema("core")?;
     let schema_clone = schema_enum.clone();
     py.detach(|| {
-        let node =
-            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        let node = parse_hub_node(yaml, schema_clone)?;
         pyrs_ini::to_ini(&node).map_err(|e| {
             YamlSerializeError::new_err(format_i18n_error(
                 "ini-serialize-error",
@@ -1170,9 +1176,7 @@ pub(crate) fn to_csv(py: Python, yaml: &str, delimiter: &str) -> PyResult<String
         ..pyrs_csv::CsvOptions::default()
     };
     py.detach(|| {
-        let node =
-            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        let node = parse_hub_node(yaml, schema_clone)?;
         pyrs_csv::to_csv_text_with_options(&node, &options).map_err(|e| {
             YamlSerializeError::new_err(format_i18n_error(
                 "csv-serialize-error",

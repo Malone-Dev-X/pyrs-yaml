@@ -483,8 +483,26 @@ def to_json_cmd(
         The reader's policy for two keys YAML counts as one: ``as_is`` (the
         default), ``error``, ``last_wins`` or ``first_wins``.
     """
+    from pyrs_yaml import YamlSerializeError
+
     docs = load_documents(file, duplicate_keys) if all_docs else [load_document(file, duplicate_keys)]
-    text = _json.dumps([doc.to_dict() for doc in docs], indent=indent) if all_docs else docs[0].to_json(indent=indent)
+    try:
+        if all_docs:
+            # Use the native JSON writer for every document, including the array
+            # form: `json.dumps(doc.to_dict())` emitted non-RFC-8259 `Infinity`
+            # and dropped comments, disagreeing with `pyq to-json -A` and
+            # `YamlDocument.to_json`.
+            parts = [doc.to_json(indent=indent) for doc in docs]
+            if indent == 0:
+                text = "[" + ",".join(parts) + "]"
+            else:
+                pad = " " * indent
+                body = ",\n".join(pad + part.replace("\n", "\n" + pad) for part in parts)
+                text = "[\n" + body + "\n]"
+        else:
+            text = docs[0].to_json(indent=indent)
+    except YamlSerializeError as exc:
+        fail(str(exc))
     emit(text if text.endswith("\n") else text + "\n", output)
 
 

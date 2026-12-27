@@ -18,6 +18,13 @@ status: new
 
 #### 追加
 
+- **Python CLI の `to-json -A` がネイティブ JSON writer を使用** —— 複数文档経路は
+  `json.dumps(doc.to_dict())` を使い、RFC 8259 非準拠の `Infinity` を出力してコメントを
+  失っていましたが、`YamlDocument.to_json` と `pyq to-json -A` は非有限浮動小数を拒否します。
+  各文档を `doc.to_json(indent)` 経由にし、`YamlSerializeError` は CLI の `fail` 経路で
+  報告します。`crates/pyrs-yaml/src/py/functions.rs` の 4 つの `to_*` は
+  `parse_hub_node` を共有します。
+
 - **方言変換サーフェスが CLI ↔ バインディング間で完全に対応** —— `pyrs_yaml.from_ini`
   が文字列からハブへの変換器に加わり(`pyq from-ini` と同一、reader の後勝ち重複処理と
   新規ローカライズキー `ini-parse-error` を含む)、`YamlDocument.to_csv/to_ini/to_xml`

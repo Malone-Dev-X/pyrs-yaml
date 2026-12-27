@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Python CLI `to-json -A` uses the native JSON writer** — the multi-document path used
+  `json.dumps(doc.to_dict())`, emitting non-RFC-8259 `Infinity` and dropping comments while
+  both `YamlDocument.to_json` and `pyq to-json -A` refused non-finite floats. Every
+  document now goes through `doc.to_json(indent)`, with `YamlSerializeError` reported via
+  the CLI `fail` path; `crates/pyrs-yaml/src/py/functions.rs` also shares one
+  `parse_hub_node` helper across its four module-level `to_*` writers.
+
 - **Dialect conversion surfaces reach full CLI ↔ binding parity** — `pyrs_yaml.from_ini`
   joins the string-to-string hub converters (mirroring `pyq from-ini`, with the reader's
   last-wins dedup and the new localized `ini-parse-error` catalog key), and

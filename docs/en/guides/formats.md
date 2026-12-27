@@ -237,6 +237,8 @@ Behavior notes:
   read — duplicate keys or missing section headers raise `ValueError`;
 - all values are strings; convert types yourself or route the data through YAML first;
 - `pyq from-ini` reads INI and `pyq to-ini` writes the hub back;
+- `pyrs_yaml.from_ini` mirrors `pyq from-ini` (YAML hub text, last-wins dedup),
+  while `load_ini` is the stricter configparser-backed dict reader;
 - unwritable hub shapes (a non-mapping root, a sequence, a key or value with a newline)
   are refused with `E-INI-001`..`E-INI-004` through `ini-serialize-error`;
 - byte-level round-trip is explicitly **not** promised: a whole-line `;` comment,
