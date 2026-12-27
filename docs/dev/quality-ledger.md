@@ -16902,3 +16902,25 @@ CI also surfaced a flaky CSV property oracle: the `[A-Za-z]...` generator
 could emit `nan`/`inf`/`null`/`true`/`false`, which `load_csv` infers under the core schema
 while the test asserted raw strings. Five roots are now filtered out of the grammar.
 No compiler pin, instruction-count baseline or published version moved.
+
+### (pq) Virtualised macOS-on-Linux CI (`xcodebuild-linux-action-arm64`) stays NO-GO (2026-12-27)
+
+The maintainer asked whether `owngoal-dev/xcodebuild-linux-action-arm64` could remove the macOS
+runner bottleneck that `(pj)` tolerates. That action boots a headless macOS 27.2.1 rootfs and
+Apple Xcode 27.3 toolchain on `ubuntu-24.04-arm` via `tiann/iDroid`, bind-mounting the workspace
+at `/work/workspace` and running commands through a guest `launchd` wrapper. It is a genuine
+technical route to `xcodebuild` without a macOS runner, but four measured facts rule it out for
+this repository today: (1) the project is two days old (created 2026-12-26, 58 stars, three
+releases in one day) and its README pins `@main`, a mutable ref; (2) toolchains are weekly
+third-party `zstd` archives synced from `MiniMillionaire/macos-image`, with no reproducible
+build provenance for artifacts that would be published to PyPI under OIDC trusted publishing;
+(3) it supports only ARM64 Linux guests, so it cannot replace the `macos-15-intel` x86_64 wheel
+leg, and `PyO3/maturin-action@v1` has not been exercised against a guest rootfs rather than a
+native macOS host; and (4) running Apple macOS on non-Apple GitHub-hosted ARM hardware carries
+an unresolved licensing question. The existing capacity pain is bounded: `(pj)` exempts only
+positive-evidence unassigned macOS queue cancellations under a progressive budget, and the
+v0.20.3 Publish run succeeded on its third retry without changing workflow semantics. Decision:
+no workflow change, no action pin, no new dependency. Reopen only if the action has an immutable
+tagged SHA and a stable release cadence, the toolchain provenance is verifiable, a canary proves
+`maturin-action` produces an importable macOS arm64 wheel that passes `wheel_smoke.py`, the
+licensing question is resolved, and macOS runner unavailability still blocks releases.
