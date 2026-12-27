@@ -16898,4 +16898,7 @@ the native writer and assemble the array textually, with `fail()` on refusal; th
 existing `py.detach`, so the GIL boundary and schema resolution stay unchanged. The `from_ini`
 error test now asserts the interpolated `%{detail}` rather than only the exception type, which
 would have caught a stale i18n catalog key. Four-locale INI guides name `pyrs_yaml.from_ini`.
+CI also surfaced a flaky CSV property oracle: the `[A-Za-z]...` generator
+could emit `nan`/`inf`/`null`/`true`/`false`, which `load_csv` infers under the core schema
+while the test asserted raw strings. Five roots are now filtered out of the grammar.
 No compiler pin, instruction-count baseline or published version moved.
