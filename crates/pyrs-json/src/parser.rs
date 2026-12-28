@@ -3534,16 +3534,21 @@ mod tests {
     /// other than NEL and U+FEFF.
     fn byte_table_accepts(ch: char) -> bool {
         let mut buf = [0u8; 4];
-        match ch.encode_utf8(&mut buf).as_bytes() {
-            [0x09] | [0x0a] | [0x0b] | [0x0c] | [0x0d] | [0x20] => true,
-            [0xC2, 0xA0] => true,
-            [0xE1, 0x9A, 0x80] => true,
-            [0xE2, 0x80, 0x80..=0x8A | 0xA8 | 0xA9 | 0xAF] => true,
-            [0xE2, 0x81, 0x9F] => true,
-            [0xE3, 0x80, 0x80] => true,
-            [0xEF, 0xBB, 0xBF] => true,
-            _ => false,
-        }
+        matches!(
+            ch.encode_utf8(&mut buf).as_bytes(),
+            [0x09]
+                | [0x0a]
+                | [0x0b]
+                | [0x0c]
+                | [0x0d]
+                | [0x20]
+                | [0xC2, 0xA0]
+                | [0xE1, 0x9A, 0x80]
+                | [0xE2, 0x80, 0x80..=0x8A | 0xA8 | 0xA9 | 0xAF]
+                | [0xE2, 0x81, 0x9F]
+                | [0xE3, 0x80, 0x80]
+                | [0xEF, 0xBB, 0xBF]
+        )
     }
 
     /// The direct reader matches whole UTF-8 byte sequences rather than stepping by code
