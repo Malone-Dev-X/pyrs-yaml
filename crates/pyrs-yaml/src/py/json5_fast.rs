@@ -13,6 +13,8 @@
 //! `pyrs_json::from_json5` path. The fast path must never widen or shift
 //! `load_json5`'s grammar; see `docs/dev/perf.md` for the measured case.
 
+use std::borrow::Cow;
+
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyList, PyNone, PyString};
 
@@ -24,10 +26,19 @@ type PyObject = Py<PyAny>;
 /// general path (which raises the identical depth error).
 const MAX_DEPTH: usize = 1000;
 
+/// Repeated member names on large documents reuse one immutable `PyString`.
+/// A small linear table beats a hashed map here: configuration documents have
+/// only a handful of distinct keys, and comparing `&str` avoids SipHash and a
+/// `String` clone on every hit. Small documents never allocate it.
+const KEY_CACHE_MIN_LEN: usize = 1024;
+const KEY_CACHE_MAX_KEY_LEN: usize = 32;
+const KEY_CACHE_MAX_ENTRIES: usize = 32;
+
 struct Scanner<'a> {
     src: &'a [u8],
     text: &'a str,
     pos: usize,
+    keys: Vec<(String, PyObject)>,
 }
 
 type Bail<T> = Option<T>;
@@ -87,6 +98,34 @@ impl<'a> Scanner<'a> {
             src: s.as_bytes(),
             text: s,
             pos: 0,
+            keys: Vec::new(),
+        }
+    }
+
+    /// Reuse an existing immutable `PyString` for a repeated member name.
+    /// The table is dropped before `try_load` returns while the GIL is held,
+    /// so every cached reference is released on the thread that created it.
+    #[inline]
+    fn cached_key(&mut self, py: Python<'a>, key: Cow<'a, str>) -> PyObject {
+        if self.src.len() >= KEY_CACHE_MIN_LEN
+            && let Cow::Borrowed(s) = key
+            && s.len() <= KEY_CACHE_MAX_KEY_LEN
+        {
+            for (cached, obj) in &self.keys {
+                if cached == s {
+                    return obj.clone_ref(py);
+                }
+            }
+            if self.keys.len() < KEY_CACHE_MAX_ENTRIES {
+                let obj = PyString::new(py, s).into_any().unbind();
+                self.keys.push((s.to_owned(), obj.clone_ref(py)));
+                return obj;
+            }
+            return PyString::new(py, s).into_any().unbind();
+        }
+        match key {
+            Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+            Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
         }
     }
 
@@ -161,8 +200,14 @@ impl<'a> Scanner<'a> {
         match self.peek()? {
             b'{' => self.object(py, depth),
             b'[' => self.array(py, depth),
-            b'"' => self.string(py, b'"'),
-            b'\'' => self.string(py, b'\''),
+            b'"' => self.string(b'"').map(|s| match s {
+                Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+                Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
+            }),
+            b'\'' => self.string(b'\'').map(|s| match s {
+                Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+                Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
+            }),
             b't' => self.lit(py, b"true", |py| {
                 PyBool::new(py, true).to_owned().into_any().unbind()
             }),
@@ -209,7 +254,7 @@ impl<'a> Scanner<'a> {
     /// terminator bails. Of the escape productions only the unambiguous
     /// one-byte, `\xHH` and `\uXXXX` forms are handled; line continuations
     /// and unknown escapes bail.
-    fn string(&mut self, py: Python<'a>, quote: u8) -> Bail<PyObject> {
+    fn string(&mut self, quote: u8) -> Bail<Cow<'a, str>> {
         debug_assert!(matches!(self.peek(), Some(b'"') | Some(b'\'')));
         self.pos += 1; // opening quote
         let start = self.pos;
@@ -280,7 +325,7 @@ impl<'a> Scanner<'a> {
         let Some(esc) = first_escape else {
             let s = self.text.get(start..end)?;
             self.pos = end + 1; // consume closing quote
-            return Some(PyString::new(py, s).into_any().unbind());
+            return Some(Cow::Borrowed(s));
         };
         let mut buf = String::with_capacity(end - start);
         buf.push_str(self.text.get(start..esc)?);
@@ -332,7 +377,7 @@ impl<'a> Scanner<'a> {
             }
         }
         self.pos = end + 1; // consume closing quote
-        Some(PyString::new(py, &buf).into_any().unbind())
+        Some(Cow::Owned(buf))
     }
 
     /// A JSON5 number literal. Accepted spellings are the ones the repository's
@@ -454,7 +499,7 @@ impl<'a> Scanner<'a> {
     /// `ID_Start` / `ID_Continue` via the same `unicode-ident` tables the AST
     /// parser uses. Escaped keys stay on the AST route; the source bytes are
     /// sliced verbatim, so a Unicode key is the original `str`.
-    fn identifier_key(&mut self, py: Python<'a>) -> Bail<PyObject> {
+    fn identifier_key(&mut self) -> Bail<Cow<'a, str>> {
         let first = self.peek()?;
         let start = self.pos;
         if matches!(first, b'a'..=b'z' | b'A'..=b'Z' | b'_' | b'$') {
@@ -468,7 +513,7 @@ impl<'a> Scanner<'a> {
             // Pure ASCII keys pay no char decoding and no Unicode table lookup.
             if self.peek().is_none_or(|b| b < 0x80) {
                 let s = self.text.get(start..self.pos)?;
-                return Some(PyString::new(py, s).into_any().unbind());
+                return Some(Cow::Borrowed(s));
             }
         } else if first >= 0x80 {
             let ch = self.text[self.pos..].chars().next()?;
@@ -492,7 +537,7 @@ impl<'a> Scanner<'a> {
             self.pos += ch.len_utf8();
         }
         let s = self.text.get(start..self.pos)?;
-        Some(PyString::new(py, s).into_any().unbind())
+        Some(Cow::Borrowed(s))
     }
 
     fn object(&mut self, py: Python<'a>, depth: usize) -> Bail<PyObject> {
@@ -505,11 +550,12 @@ impl<'a> Scanner<'a> {
         }
         loop {
             self.skip_ws();
-            let key = match self.peek()? {
-                b'"' => self.string(py, b'"')?,
-                b'\'' => self.string(py, b'\'')?,
-                _ => self.identifier_key(py)?,
+            let key_text = match self.peek()? {
+                b'"' => self.string(b'"')?,
+                b'\'' => self.string(b'\'')?,
+                _ => self.identifier_key()?,
             };
+            let key = self.cached_key(py, key_text);
             self.skip_ws();
             if self.peek() != Some(b':') {
                 return None;
