@@ -48,10 +48,13 @@ the same hub. `pyq` exposes the same matrix without Python.
 ## Released
 
 **Upgrading:** from v0.20.0/v0.20.1, check the v0.20.1 BREAKING `pyq --input json` migration and
-the v0.20.3 layered C0/C1/C2 INI/XML round-trip contract in `CHANGELOG.md`.
+the v0.20.3 layered C0/C1/C2 INI/XML round-trip contract in `CHANGELOG.md`. v0.20.4 corrects the
+PyPI summary that still called INI/XML read-only and adds `pyrs_yaml.from_ini` plus
+`YamlDocument.to_csv` / `to_ini` / `to_xml`.
 
 | Version | Date | Changelog |
 |---------|------|-----------|
+| v0.20.4 | 2026-12-28 | [CHANGELOG.md §[0.20.4]](CHANGELOG.md#v0204--2026-12-28) |
 | v0.20.3 | 2026-12-25 | [CHANGELOG.md §[0.20.3]](CHANGELOG.md#v0203--2026-12-25) |
 | v0.20.2 | 2026-12-15 | [CHANGELOG.md §[0.20.2]](CHANGELOG.md#v0202--2026-12-15) |
 | v0.20.1 | 2026-12-15 | [CHANGELOG.md §[0.20.1]](CHANGELOG.md#v0201--2026-12-15) |
@@ -140,7 +143,7 @@ is why it is absent from the table a reader uses to find one.
 
 ## Planned
 
-No scope is open for v0.20.4. A milestone scope is written at a milestone review; when it ships,
+No scope is open for v0.20.5. A milestone scope is written at a milestone review; when it ships,
 its entries move to `CHANGELOG.md` and its table to the ledger. Only an undecided choice with a
 live trigger belongs here.
 
@@ -198,7 +201,7 @@ redone.
 | Item | Decision | Rationale |
 |:-----|:---------|:----------|
 | `rust-i18n` as the error-message backend | **Deferred then, accepted and closed 2026-12-07 — see (nd)** | Measured on this tree over `cargo metadata`'s resolved graph, following normal edges only and treating a proc-macro crate's subtree as build-time: the wheel reaches **113** crates, and cutting the single `rust-i18n` edge leaves **67** - so **46** crates are compiled and linked for the catalog alone (a second `granit-parser` 1.3.0, `toml`, `serde`/`serde_json`/`serde-saphyr`, `globwalk`/`globset`/`ignore`, `encoding_rs`, `crossbeam-*`), and **58** more sit on the build side. `rust-i18n` 4.2.4 offers two optional features (`load-path`, `log-miss-tr`) and neither removes any of that, because the cone is non-optional. No byte share is claimed for the 3,845,632-byte `.pyd`: symbol attribution needs `cargo-bloat`, which is not a project tool, so this row prices the graph and stops there. |
-| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each as of 2026-12-07 (38 keys after v0.20.3 and the `from_ini` binding). The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Closed 2026-12-07 rather than kept on an unreachable trigger: the budget was never written and the substitute was never built. |
+| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each as of 2026-12-07 (38 keys after v0.20.4 and the `from_ini` binding). The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Closed 2026-12-07 rather than kept on an unreachable trigger: the budget was never written and the substitute was never built. |
 | The earlier ruling on the second `granit-parser` | **Standing, and not overturned here** | That finding was about the *build* graph; this one walks the *link* graph and finds `granit-parser 1.3.0` reached by a normal edge through `rust-i18n-support`. The two agree only if the crate is dead-stripped before the binary is written, which is exactly the claim a graph walk cannot make. Closing this row needs a symbol-level measurement, not another dependency tree. |
 | The open question "replace `granit-parser` with a 100% YAML 1.2 compliant parser" | **Closed, not deferred** | The revisit rule was overdue on it: the item's own note says "Revisit v0.14.0" and four releases have shipped since, and no item may stay unchecked past two reviews. Its premise is gone rather than unproven — the recorded suite rate is 99.75% (405/406) with the single miss `ZYU8` a deliberate strictness rejection, and `docs/dev/quality-ledger.md` already states the rate is saturated, so more work on this axis buys no compliance. The gap that kept the option alive, eager-parse at 0.42x of `yaml-rs`, is measured in the same record to be the structural cost of strict compliance plus comment and span events — the fidelity this project sells, not slack an in-house scanner gets to drop. Reopening needs a measured premise: a prototype that keeps span and comment events and beats granit on the committed Ir scenarios. Until that probe is paid for, a 3-6 month rewrite is a bet, not a roadmap row. |
 

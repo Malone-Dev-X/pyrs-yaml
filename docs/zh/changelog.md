@@ -18,6 +18,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.4] — 2026-12-28
+
+<details markdown="1">
+<summary>双向对外声明 · 完整方言转换对齐 · 原生派生发布说明</summary>
+
 #### 新增
 
 - **Python CLI 的 `to-json -A` 改用原生 JSON writer** —— 多文档路径此前用
@@ -43,6 +48,8 @@ status: new
   均将 INI 与 XML 声明为双向，与 v0.20.3 已发布的 `to_ini` / `to_xml` 写入器一致。
   `scripts/check_doc_freshness.py` 新增 R5 规则：禁止对任何 `writer=True` 家族使用只读或无写入器
   限定，并要求正向双向表述；`prek.toml` 的钩子也覆盖这些页面。
+
+</details>
 
 ### [v0.20.3] — 2026-12-25
 

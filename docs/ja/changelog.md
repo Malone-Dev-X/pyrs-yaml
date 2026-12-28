@@ -16,6 +16,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.4] — 2026-12-28
+
+<details markdown="1">
+<summary>双方向の対外記述 · 完全な方言変換対応 · ネイティブなリリースノート</summary>
+
 #### 追加
 
 - **Python CLI の `to-json -A` がネイティブ JSON writer を使用** —— 複数文档経路は
@@ -45,6 +50,8 @@ status: new
   出荷された `to_ini` / `to_xml` ライターと一致する。`scripts/check_doc_freshness.py` に R5
   規則を追加し、`writer=True` 家族への読み取り専用・ライターなしの記述を拒否して双方向の
   記述を要求する。`prek.toml` のフックもこれらのページを対象とする。
+
+</details>
 
 ### [v0.20.3] — 2026-12-25
 

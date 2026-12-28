@@ -16,6 +16,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.4] — 2026-12-28
+
+<details markdown="1">
+<summary>양방향 대외 선언 · 완전한 방언 변환 호환 · 네이티브 릴리스 노트</summary>
+
 #### 추가
 
 - **Python CLI의 `to-json -A`가 네이티브 JSON writer를 사용** —— 다중 문서 경로가
@@ -45,6 +50,8 @@ status: new
   기록기와 일치한다. `scripts/check_doc_freshness.py`에 R5 규칙을 추가해 `writer=True` 계열에
   읽기 전용·기록기 없음 표현을 금지하고 양방향 표현을 요구한다. `prek.toml` 후크도 해당
   페이지를 검사한다.
+
+</details>
 
 ### [v0.20.3] — 2026-12-25
 

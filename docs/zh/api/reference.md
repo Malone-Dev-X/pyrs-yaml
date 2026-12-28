@@ -727,7 +727,7 @@ negotiate_language(user_locales: list[str], default: str = "en") -> str
 ## :material-information: 版本
 
 ```python
-__version__ = "0.20.3"
+__version__ = "0.20.4"
 ```
 
 ## 生成的 API 参考
