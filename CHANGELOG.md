@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- **JSON5 direct reader accepts all exotic whitespace and uses one entry point; writer prunes
+  non-numeric scalars earlier** — `skip_ws` now matches all 25 JSON5 whitespace code points by
+  exact UTF-8 byte sequences (ASCII VT plus the 18 non-ASCII `White_Space` minus NEL, and U+FEFF),
+  while `//` still ends only at LF/CR and U+0085 / U+001C..=U+001F still bail to the AST;
+  `load_json5` drops the redundant strict-JSON probe so `json5_fast` is its single direct entry,
+  and `is_json5_number` rejects non-numeric scalars on the first byte. In one same-session
+  nine-batch pairing (`ROUNDS=9`, `TARGET_SECONDS=0.1`), counted instructions fell 0.81% on
+  `load_json5_medium` and 1.66% on `to_json5_medium` with `to_json_medium` / `to_jsonc_medium`
+  unchanged; on the wall-clock pairing `unicode_values` read gave 4.33x forced-AST and 1.11x
+  `pyjson5`, and `medium_120` compact write gave 1.10x `to_json`. Ratios are same-session
+  comparisons, not absolute clocks.
+
 - **JSON5 direct reader covers UTF-8 text, Unicode keys and `\u` escapes** — `load_json5` now
   resolves UTF-8 string bodies, Unicode identifier keys and `\uXXXX` escapes (including surrogate
   pairs) on the byte scanner, and reuses repeated member-name strings on large documents; a whole

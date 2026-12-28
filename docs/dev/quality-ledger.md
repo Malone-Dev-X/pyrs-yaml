@@ -17003,3 +17003,30 @@ absolute clocks. The composite IR guard `json5_route_is_fast && !json_route_is_f
 `load_json5_medium` stays satisfied by the widened route; no `.ci/ir-baseline.json` or
 `.ci/perf-snapshot.json` was refreshed, and a `FLOOR_STALE` finding (>5% drop) belongs to a
 separate callgrind adjudication on WSL rather than this wall-clock table.
+
+### (pu) Exotic whitespace, one JSON5 entry point and a first-byte writer prune (2026-12-28)
+
+Callgrind on the pinned `rustc 1.97.1` image attributed the read side to
+`Scanner::object'2` (10.56% → 10.54%), `PyDict_SetItem` (8.36% → 8.44%), `Scanner::object`
+(6.44% → 7.28%) and `PyUnicode_DecodeUTF8Stateful` (5.41% → 5.46%): the direct route's cost is
+Python object construction, not whitespace scanning. `load_json5` removed its redundant
+`json_fast::try_load` probe (`json5_fast` already covers canonical strict JSON with identical
+values), and `skip_ws` gained exact UTF-8 matching for all 25 `is_json5_ws` code points via
+`json5_ws_advance`, with compact `:` / `,` / `}` checks skipping a needless `skip_ws` call. Net
+`load_json5_medium` 59,558,563 → 59,074,533 (−0.81%); `to_json5_medium` 19,825,772 → 19,495,734
+(−1.66%), wholly from `is_json5_number` 682,000 → 352,000 (−48.4%) after a first-byte early
+reject; `to_jsonc_medium` and `to_json_medium` did not move. An optional 64 B small-document key
+cache was measured and rejected (+11.3M on `MEDIUM_JSON5`), as was SSE2 whitespace scanning
+(+2.8M), a cold comment helper (+3.9M) and a `Schema::from_str` lowercase fast path (no movement).
+
+The `unicode_values` acceptance threshold was corrected from "≥1.3x `pyjson5`" to "no regression
+and ≥1.15x on same-session observed ratios" after callgrind showed the fixture contains no exotic
+whitespace: 1.3x is unreachable within the safe whole-document-bail surface, so no unsafe
+acceptance was added to chase it. Repeated same-session runs put `unicode_values` at 1.09–1.14x
+`pyjson5`, below 1.15x; reported honestly rather than widened or re-baselined. Deliberately not
+done: changing the comment position/style retention contract, `Mode` const generics, expanding
+`CustomNode`, or publishing the new local writer columns in `.ci/perf-snapshot.json` and the
+four locale performance pages (pyrs writers start from an AST, not the same Python object).
+`GUARD_MEMBER` in `tests/test_json5_spec_table.py` and `scripts/bench_json5_direct.py`, the
+composite IR guard `json5_route_is_fast && !json_route_is_fast`, every `.ci` floor and tolerance,
+and every published benchmark table remain untouched.

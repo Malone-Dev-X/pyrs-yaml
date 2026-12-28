@@ -1823,3 +1823,54 @@ the ≥30% acceptance is claimed on the release profile, where the ratio is unam
 `json5_route_is_fast && !json_route_is_fast`; widening the JSON5 route keeps that guard satisfied,
 and no baseline or snapshot file was refreshed on this branch. The `FLOOR_STALE` threshold (>5%
 drop) is adjudicated in callgrind on WSL, not on the wall-clock table above.
+
+## Exotic whitespace, single direct entry and the writer's first-byte prune (2026-12-28)
+<!-- landed: crates/pyrs-yaml/src/py/json5_fast.rs::json5_ws_advance -->
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::load_json5 -->
+<!-- landed: crates/pyrs-json/src/writer.rs::is_json5_number -->
+
+`json5_ws_advance` matches all 25 `is_json5_ws` code points as exact UTF-8 byte sequences (the six
+ASCII members including VT, the 18 non-ASCII `White_Space` characters other than NEL, and U+FEFF),
+so `skip_ws` never steps by one byte inside a multi-byte character and never slices
+`self.text[pos..]` off a char boundary. U+0085 NEL and U+001C..=U+001F stop the scanner and the
+whole document bails to the AST, which rejects them; `//` still ends only on ASCII LF/CR, so LS and
+PS do not terminate a line comment.
+`crates/pyrs-json/src/parser.rs::the_byte_table_is_exactly_is_json5_ws_for_every_code_point` asks
+the byte table and `is_json5_ws` the same question over `0..0x110000` and requires exactly 25
+accepted code points. `load_json5` now calls `json5_fast::try_load` directly (dropping the redundant
+`json_fast::try_load` probe, whose subset `json5_fast` already covers with identical values), and
+`is_json5_number` rejects non-numeric plain scalars on the first byte while leaving `write_plain`'s
+shared `is_json_number` path untouched. The optional small-document key-cache threshold was tested
+at 64 B and rejected: on `MEDIUM_JSON5` (~460 B) it added ~11.3M instructions because allocating the
+cache's `String` keys outweighed the two repeated names.
+
+Callgrind on the pinned `rustc 1.97.1` image (`scripts/ir_gate.py`, read-only, no baseline refresh):
+
+| scenario | before | after | delta |
+| --- | ---: | ---: | ---: |
+| `load_json5_medium` | 59,558,563 | 59,074,533 | −0.81% |
+| `to_json5_medium` | 19,825,772 | 19,495,734 | −1.66% (`is_json5_number` 682,000 → 352,000) |
+| `to_jsonc_medium` | 19,039,777 | 19,039,765 | −0.00% |
+| `to_json_medium` | 17,229,831 | 17,229,762 | −0.00% |
+
+`scripts/bench_json5_direct.py` now also prints compact (`indent=0`) and pretty (`indent=2`) writer
+columns for all five fixtures in the same session, starting from one Python object (`pyrs` writers
+take `parse(from_dict(obj))`, the others take `obj`). These columns are local diagnosis only; the
+snapshot's `unpublished_writers` record stays unchanged. In the paired run below, `direct` /
+`forced_ast` / `pyjson5` are reads and the two writer ratios are `to_json5 / to_json` from the same
+object within that session:
+
+| fixture | direct µs | forced_ast µs | ast/direct | pyjson5 µs | pyj/direct | j5/json (0) | j5/json (2) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `small_83b` | 0.482 | 2.615 | 5.43x | 0.729 | 1.51x | 1.15x | 1.08x |
+| `trailing_84b` | 0.602 | 2.867 | 4.76x | 0.698 | 1.16x | 1.07x | 1.09x |
+| `unicode_values` | 0.739 | 3.202 | 4.33x | 0.820 | 1.11x | 1.17x | 1.05x |
+| `u_escape` | 0.272 | 1.213 | 4.46x | 0.273 | 1.00x | 1.08x | 0.97x |
+| `medium_120` | 25.176 | 152.367 | 6.05x | 52.981 | 2.10x | 1.10x | 1.01x |
+
+Ratios are same-session comparisons, not absolute clocks: repeated runs on this host moved
+`unicode_values` between 1.09x and 1.14x `pyjson5`, so the 1.15x observed target is not claimed as
+met, and the earlier 1.3x target remains out of reach inside the whole-document-bail subset. The
+forced-AST oracle (`GUARD_MEMBER` with a `\` + LF line continuation) and the composite IR guard
+`json5_route_is_fast && !json_route_is_fast` in `crates/pyrs-yaml/benches/ir_gate.rs` are unchanged;
+no IR floor, tolerance, snapshot or published benchmark column was refreshed.
