@@ -21,6 +21,14 @@ happens to its pull requests. Three rules, one reason each:
    get an unverified dependency onto `main`, and the repository's rule is that a gate is not
    bypassed to make a day easier.
 
+Mergeability itself is asynchronous on GitHub's side: while it is being recomputed (typically right
+after another PR lands on `main`), `gh pr view --json mergeable` can briefly report `CONFLICTING` or
+`UNKNOWN` for a branch that is only `BEHIND` base. `read_pr()` re-reads an unsettled snapshot a
+bounded number of times, and `decide()` consults `mergeStateStatus` so a transient `mergeable` on a
+`BEHIND` branch is handed to `main()`'s rebase recovery instead of being mistaken for a conflict.
+GitHub still refuses a real conflict at `gh pr merge` / `gh pr update-branch`, and the rebased head
+still has to pass `Test matrix (all legs)` on a later CI completed event.
+
 The rule about release notes lives in `check_changelog_coupling.py`, which this script's allowlist is
 deliberately wider-or-equal to: a lockfile-only bump is not a change the notes describe, the same
 judgement that already excludes `.github/workflows/**` and `prek.toml` there (measured: including
@@ -42,6 +50,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from typing import NamedTuple
 
 #: The single check name branch protection requires (see `scripts/check_matrix_verdict.py`).
@@ -63,6 +72,21 @@ DEPENDABOT_LOGINS = frozenset({"dependabot[bot]", "app/dependabot", "dependabot"
 #: that an API shim can emit. An exact set keeps `CONFLICTING`/`UNKNOWN`/`false`/empty refused:
 #: a truthy test over a non-empty string would wave a conflicted pull request through.
 MERGEABLE_VALUES = frozenset({"mergeable", "true", "1"})
+
+#: `mergeStateStatus == BEHIND` means the head merely trails base; GitHub's `mergeable` field can
+#: transiently disagree (`CONFLICTING`/`UNKNOWN`/null) while mergeability is recomputed after
+#: another PR lands. Only this status is allowed to defer to `main()`'s rebase recovery, where a
+#: real conflict is still refused by `gh` itself and the new head must pass CI again.
+BEHIND_MERGE_STATE = "behind"
+
+#: The `mergeStateStatus` values that mean GitHub has not finished computing mergeability, so a
+#: re-read is warranted. An explicit `CONFLICTING` status is a measured answer, not an unsettled one.
+UNSETTLED_MERGE_STATES = frozenset({"", "unknown"})
+
+#: Bounded polling for an unsettled mergeability snapshot: never wait indefinitely on a CI runner,
+#: and never turn an unresolved answer into a pass if it stays unresolved.
+MERGEABILITY_READ_ATTEMPTS = 3
+MERGEABILITY_RETRY_DELAY_SECONDS = 1.0
 
 #: Paths whose change is a resolved-version move and nothing more.
 AUTOMERGE_ALLOWLIST = (
@@ -112,6 +136,19 @@ def is_allowed_path(path: str) -> bool:
     return path in AUTOMERGE_ALLOWLIST or path.startswith(AUTOMERGE_ALLOW_PREFIXES)
 
 
+def merge_state_status(pr: dict) -> str:
+    """The casefolded `mergeStateStatus` of a pull request, empty when the API omitted it."""
+    return str(pr.get("mergeStateStatus") or "").casefold()
+
+
+def mergeability_unsettled(pr: dict) -> bool:
+    """Whether GitHub is still computing mergeability for this snapshot."""
+    return (
+        str(pr.get("mergeable", True)).casefold() not in MERGEABLE_VALUES
+        and merge_state_status(pr) in UNSETTLED_MERGE_STATES
+    )
+
+
 def decide(pr: dict, files: list[str], verdict: str) -> Decision:
     """The whole rule, on data the caller already has - so it can be tested without a repository."""
     author = (pr.get("user") or {}).get("login", "")
@@ -126,8 +163,14 @@ def decide(pr: dict, files: list[str], verdict: str) -> Decision:
     # `gh pr view --json mergeable` now returns the enum strings `MERGEABLE`/`CONFLICTING`, while
     # REST and older CLI builds return a boolean. Recognise both spellings of "can merge" by an
     # exact, casefolded set; a non-empty string such as `CONFLICTING` is not a mergeable branch.
+    # The one exception is a branch GitHub reports as merely `BEHIND` base: its `mergeable` value
+    # can transiently be `CONFLICTING` while mergeability is recomputed, so defer the verdict to
+    # `main()`'s rebase recovery and to `gh`'s actual merge result rather than refusing here.
+    behind_recovery = ""
     if str(pr.get("mergeable", True)).casefold() not in MERGEABLE_VALUES:
-        return Decision(False, "the branch does not merge cleanly onto its base")
+        if merge_state_status(pr) != BEHIND_MERGE_STATE:
+            return Decision(False, "the branch does not merge cleanly onto its base")
+        behind_recovery = "; behind base with transient mergeability, deferring to rebase"
 
     labels = {str(item.get("name", "")) for item in pr.get("labels", [])}
     stopped = sorted(labels & set(REFUSED_LABELS))
@@ -146,7 +189,10 @@ def decide(pr: dict, files: list[str], verdict: str) -> Decision:
         )
     if not files:
         return Decision(False, "the pull request changed no files")
-    return Decision(True, f"{len(files)} resolution-only file(s) and {REQUIRED_CHECK} is success")
+    return Decision(
+        True,
+        f"{len(files)} resolution-only file(s) and {REQUIRED_CHECK} is success{behind_recovery}",
+    )
 
 
 # ── the CLI ──────────────────────────────────────────────────────────────────────────
@@ -168,13 +214,16 @@ def repo_slug() -> str:
 
 
 def read_pr(number: str) -> tuple[dict, list[str], str]:
-    pr = gh(
-        "pr",
-        "view",
-        number,
-        "--json",
-        "number,state,author,labels,mergeable,headRefOid",
-    )
+    fields = "number,state,author,labels,mergeable,mergeStateStatus,headRefOid"
+    pr = gh("pr", "view", number, "--json", fields)
+    # GitHub computes mergeability asynchronously; a snapshot taken mid-computation can say
+    # `CONFLICTING` or `UNKNOWN` about a branch that is only behind. Re-read a bounded number of
+    # times until the status settles (or the budget runs out, in which case decide() refuses it).
+    for _ in range(MERGEABILITY_READ_ATTEMPTS - 1):
+        if not mergeability_unsettled(pr):
+            break
+        time.sleep(MERGEABILITY_RETRY_DELAY_SECONDS)
+        pr = gh("pr", "view", number, "--json", fields)
     pr["user"] = pr.pop("author", None) or {}
     files = [f["path"] for f in gh("pr", "view", number, "--json", "files")["files"]]
     return pr, files, verdict_for(str(pr["headRefOid"]))
@@ -319,6 +368,46 @@ def selftest() -> int:
             decide({**bot, "mergeable": "CONFLICTING"}, ["Cargo.lock"], "success"),
             False,
             "does not merge cleanly",
+        ),
+        (
+            "a measured CONFLICTING status waits",
+            decide({**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "CONFLICTING"}, ["Cargo.lock"], "success"),
+            False,
+            "does not merge cleanly",
+        ),
+        (
+            "an unsettled UNKNOWN status waits",
+            decide({**bot, "mergeable": "UNKNOWN", "mergeStateStatus": "UNKNOWN"}, ["Cargo.lock"], "success"),
+            False,
+            "does not merge cleanly",
+        ),
+        (
+            "a behind branch with transient CONFLICTING defers to rebase",
+            decide({**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "BEHIND"}, ["Cargo.lock"], "success"),
+            True,
+            "deferring to rebase",
+        ),
+        (
+            "behind does not waive the CI verdict",
+            decide({**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "BEHIND"}, ["Cargo.lock"], "failure"),
+            False,
+            "reported failure",
+        ),
+        (
+            "behind does not waive the path rule",
+            decide({**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "BEHIND"}, ["Cargo.toml"], "success"),
+            False,
+            "Cargo.toml",
+        ),
+        (
+            "behind does not waive a refusal label",
+            decide(
+                {**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "BEHIND", "labels": [{"name": "needs-human"}]},
+                ["Cargo.lock"],
+                "success",
+            ),
+            False,
+            "refused by label(s): needs-human",
         ),
         (
             "an already closed pr waits",

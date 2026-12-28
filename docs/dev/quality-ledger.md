@@ -16939,3 +16939,30 @@ on `main`. The release commit bumps the twelve workspace crates plus both lockfi
 the GitHub Release body now comes from the canonical `CHANGELOG.md` block instead of PR titles.
 No instruction-count baseline was regenerated and no compiler pin moved; every gate passed
 against the committed baseline. Virtualised macOS-on-Linux CI remains NO-GO under `(pq)`.
+
+### (ps) A transient mergeability answer stalled Dependabot PR #904 behind the auto-merge gate (2026-12-28)
+
+Dependabot opened two `thiserror 2.0.21 -> 2.0.24` pull requests within minutes: #905 for the root
+`Cargo.lock` and #904 for `fuzz/Cargo.lock`. #905 merged as `c679f67a1` after CI passed, and #904's
+CI run `52215622101` also finished 30/30 green, yet `deps-automerge` run `52223457705` logged
+`#904: refused - the branch does not merge cleanly onto its base`. `gh pr view --json mergeable` had
+briefly returned `CONFLICTING` while GitHub recomputed mergeability after #905 landed; immediately
+afterwards `gh pr view 904` reported `MERGEABLE|BEHIND|OPEN`, so there was no content conflict at
+all - the branch was simply behind `main`. Because `decide()` in `scripts/dependency_merge_gate.py`
+rejected any `mergeable` outside `MERGEABLE_VALUES` before `main()` could reach its behind-recovery
+block (`gh pr merge --rebase`, then `gh pr update-branch --rebase` and one retry), a green
+lockfile-only bump stayed stranded until a manual gate run rebased it and the new head's CI
+`52223799370` passed (merged at `862ff3c44`).
+
+The fix keeps every safety rule in place while separating an unsettled mergeability computation
+from a real conflict. `read_pr()` now requests `mergeStateStatus` alongside `mergeable` and re-reads
+an unsettled snapshot (`UNKNOWN` or absent status with a non-mergeable `mergeable`) with a bounded
+budget of three attempts and a one-second delay, never an indefinite wait. `decide()` accepts a
+non-mergeable `mergeable` only when `mergeStateStatus == BEHIND`, handing that branch to the
+existing rebase recovery where `gh` itself refuses a genuine conflict and the rebased head must
+pass `Test matrix (all legs)` on a later CI completed event; every measured `CONFLICTING` status
+and every `UNKNOWN`/absent status still returns refusal. `tests/test_dependency_merge_gate.py`
+and the script's `--selftest` carry bidirectional probes: behind with transient `CONFLICTING`/
+`UNKNOWN` reaches behind-recovery, a measured `CONFLICTING` never reaches `gh pr merge`, and
+author, state, refusal labels, disallowed paths, no-files and non-success verdict all still refuse
+even under `BEHIND`. No workflow permission, branch protection or exit-code convention changed.

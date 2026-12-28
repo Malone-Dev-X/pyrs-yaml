@@ -16,6 +16,15 @@ status: new
 
 ### [Unreleased]
 
+#### 수정
+
+- **의존성 자동 병합이 일시적 mergeability 오판으로 멈추지 않음** —— 다른 lockfile 업데이트가
+  `main`에 반영된 직후 GitHub가 mergeability를 다시 계산하는 동안, 단지 기준 브랜치보다
+  뒤처진 브랜치가 잠시 `CONFLICTING`으로 보고될 수 있습니다.
+  `scripts/dependency_merge_gate.py`가 이제 `mergeStateStatus`도 함께 읽고, 확정되지 않은
+  스냅샷을 횟수 제한을 두고 다시 읽으며, `BEHIND` 브랜치를 기존 rebase 복구 경로로 넘깁니다.
+  확정된 `CONFLICTING`, 나머지 모든 안전 규칙, rebase 후 새 head의 필수 검사는 그대로 적용됩니다.
+
 ### [v0.20.4] — 2026-12-28
 
 <details markdown="1">

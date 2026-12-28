@@ -17,6 +17,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Fixed
+
+- **Dependency auto-merge survives transient mergeability** — after another lockfile bump lands
+  on `main`, GitHub can briefly report `CONFLICTING` for a branch that is only behind while it
+  recomputes mergeability. `scripts/dependency_merge_gate.py` now reads `mergeStateStatus`,
+  re-reads an unsettled snapshot a bounded number of times, and hands a `BEHIND` branch to the
+  existing rebase recovery instead of refusing it; a measured `CONFLICTING` status, every other
+  safety rule, and the rebased head's required check still apply.
+
 ### [v0.20.4] — 2026-12-28
 
 <details markdown="1">
