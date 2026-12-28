@@ -164,6 +164,37 @@ def test_a_surrogate_pair_is_one_character_here_and_two_utf16_units_in_the_pure_
     assert json5.loads(doc) == {"a": chr(0xD83D) + chr(0xDE00)}
     if pyjson5 is not None:
         assert pyjson5.loads(doc) == {"a": "\U0001f600"}
+    # The direct route must produce the same value as the AST settlement on the
+    # same document, so the pair is truly decoded by the byte scanner.
+    fallback = pyrs_yaml.load_json5(forced_fallback_document(doc))
+    assert fallback.pop("__guard__") == "A"
+    assert repr(pyrs_yaml.load_json5(doc)) == repr(fallback)
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        '{a: "' + UESC + 'D800"}',
+        '{a: "' + UESC + 'DC00"}',
+        '{a: "' + UESC + "D83D" + UESC + '0041"}',
+        '{a: "' + UESC + 'D83D"}',
+        '{a: "' + UESC + '00"}',
+        '{a: "' + UESC + '{41}"}',
+        "{" + UESC + "D800: 1}",
+        "{" + BS + "x41: 1}",
+    ],
+)
+def test_malformed_unicode_escapes_bail_whole_document_to_the_ast_error(doc):
+    """A bad `\\u` escape must bail the whole document, never be partially accepted.
+
+    Pure `json5` keeps lone UTF-16 surrogates in strings; pyrs and `pyjson5`
+    both reject them as non-scalar values, so `pyjson5` is the oracle here.
+    """
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5(doc)
+    if pyjson5 is not None:
+        with pytest.raises(pyjson5.Json5Exception):
+            pyjson5.loads(doc)
 
 
 def test_a_lone_surrogate_is_not_an_identifier_start_and_only_the_pure_python_reference_accepts_it():
@@ -239,6 +270,9 @@ DIRECT_ROUTE_DOCS = [
         "raw C0, LS, PS and NBSP string content",
         "{a: 'x\ty\x01z', b: 'x" + LS + "y', c: 'x" + NBSP + "z', d: 'x" + PS + "y'}",
     ),
+    ("four-digit unicode escape", '{a: "' + UESC + '00e9"}'),
+    ("surrogate pair escape", '{a: "' + UESC + "D83D" + UESC + 'DE00"}'),
+    ("unicode escape after utf-8 content", "{a: '中文" + UESC + "0041'}"),
 ]
 
 # A line continuation is deliberately outside the byte scanner's subset, so

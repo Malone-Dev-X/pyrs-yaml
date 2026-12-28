@@ -32,6 +32,23 @@ struct Scanner<'a> {
 
 type Bail<T> = Option<T>;
 
+/// Four ASCII hex digits at `at`, read from the byte slice so a malformed
+/// escape followed by a multi-byte character never lands on a UTF-8 boundary.
+#[inline]
+fn hex4(bytes: &[u8], at: usize) -> Option<u32> {
+    let mut value = 0_u32;
+    for &b in bytes.get(at..at + 4)? {
+        let digit = match b {
+            b'0'..=b'9' => u32::from(b - b'0'),
+            b'a'..=b'f' => u32::from(b - b'a') + 10,
+            b'A'..=b'F' => u32::from(b - b'A') + 10,
+            _ => return None,
+        };
+        value = (value << 4) | digit;
+    }
+    Some(value)
+}
+
 impl<'a> Scanner<'a> {
     fn new(s: &'a str) -> Self {
         Scanner {
@@ -185,6 +202,25 @@ impl<'a> Scanner<'a> {
                     )
                 {
                     i += 4;
+                } else if kind == b'u' {
+                    // Mirror `parser.rs::unicode_escape`: a high surrogate must
+                    // be followed immediately by a `\uDC00..=\uDFFF` pair. Any
+                    // isolated surrogate or malformed digit bails the whole doc.
+                    let code = hex4(bytes, i + 2)?;
+                    match code {
+                        0xD800..=0xDBFF => {
+                            if bytes.get(i + 6) != Some(&b'\\') || bytes.get(i + 7) != Some(&b'u') {
+                                return None;
+                            }
+                            let low = hex4(bytes, i + 8)?;
+                            if !(0xDC00..=0xDFFF).contains(&low) {
+                                return None;
+                            }
+                            i += 12;
+                        }
+                        0xDC00..=0xDFFF => return None,
+                        _ => i += 6,
+                    }
                 } else {
                     return None;
                 }
@@ -204,27 +240,41 @@ impl<'a> Scanner<'a> {
         while j < end {
             if bytes.get(j) == Some(&b'\\') {
                 let kind = *bytes.get(j + 1)?;
-                let c = match kind {
-                    b'"' => '"',
-                    b'\'' => '\'',
-                    b'/' => '/',
-                    b'\\' => '\\',
-                    b'b' => '\u{8}',
-                    b'f' => '\u{c}',
-                    b'n' => '\n',
-                    b'r' => '\r',
-                    b't' => '\t',
-                    b'v' => '\u{b}',
-                    b'0' => '\0',
+                let (c, step) = match kind {
+                    b'"' => ('"', 2),
+                    b'\'' => ('\'', 2),
+                    b'/' => ('/', 2),
+                    b'\\' => ('\\', 2),
+                    b'b' => ('\u{8}', 2),
+                    b'f' => ('\u{c}', 2),
+                    b'n' => ('\n', 2),
+                    b'r' => ('\r', 2),
+                    b't' => ('\t', 2),
+                    b'v' => ('\u{b}', 2),
+                    b'0' => ('\0', 2),
                     b'x' => {
                         let hi = (*bytes.get(j + 2)? as char).to_digit(16)?;
                         let lo = (*bytes.get(j + 3)? as char).to_digit(16)?;
-                        char::from_u32(hi * 16 + lo)?
+                        (char::from_u32(hi * 16 + lo)?, 4)
+                    }
+                    b'u' => {
+                        let code = hex4(bytes, j + 2)?;
+                        match code {
+                            0xD800..=0xDBFF => {
+                                debug_assert_eq!(bytes.get(j + 6), Some(&b'\\'));
+                                debug_assert_eq!(bytes.get(j + 7), Some(&b'u'));
+                                let low = hex4(bytes, j + 8)?;
+                                let combined = 0x1_0000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                (char::from_u32(combined)?, 12)
+                            }
+                            0xDC00..=0xDFFF => return None,
+                            other => (char::from_u32(other)?, 6),
+                        }
                     }
                     _ => return None,
                 };
                 buf.push(c);
-                j += if kind == b'x' { 4 } else { 2 };
+                j += step;
             } else {
                 let run = j;
                 while j < end && bytes[j] != b'\\' {
