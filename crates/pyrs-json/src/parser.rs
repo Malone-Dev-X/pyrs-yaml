@@ -3529,6 +3529,44 @@ mod tests {
         }
     }
 
+    /// The byte-level JSON5 whitespace table restated over whole code points: the 6 ASCII
+    /// members (tab, LF, VT, FF, CR, space) plus the 18 non-ASCII `White_Space` characters
+    /// other than NEL and U+FEFF.
+    fn byte_table_accepts(ch: char) -> bool {
+        let mut buf = [0u8; 4];
+        match ch.encode_utf8(&mut buf).as_bytes() {
+            [0x09] | [0x0a] | [0x0b] | [0x0c] | [0x0d] | [0x20] => true,
+            [0xC2, 0xA0] => true,
+            [0xE1, 0x9A, 0x80] => true,
+            [0xE2, 0x80, 0x80..=0x8A | 0xA8 | 0xA9 | 0xAF] => true,
+            [0xE2, 0x81, 0x9F] => true,
+            [0xE3, 0x80, 0x80] => true,
+            [0xEF, 0xBB, 0xBF] => true,
+            _ => false,
+        }
+    }
+
+    /// The direct reader matches whole UTF-8 byte sequences rather than stepping by code
+    /// point, so a single missing or extra sequence would silently change which documents
+    /// are accepted. Ask the byte table and `is_json5_ws` the same question over every
+    /// Unicode scalar value: 25 code points (6 ASCII + 19 non-ASCII), no NEL, no U+001C..1F.
+    #[test]
+    fn the_byte_table_is_exactly_is_json5_ws_for_every_code_point() {
+        let mut accepted = 0usize;
+        for cp in 0u32..0x110000 {
+            let Some(ch) = char::from_u32(cp) else {
+                continue;
+            };
+            assert_eq!(
+                byte_table_accepts(ch),
+                is_json5_ws(ch),
+                "U+{cp:04X} disagrees between the byte table and is_json5_ws"
+            );
+            accepted += usize::from(byte_table_accepts(ch));
+        }
+        assert_eq!(accepted, 25);
+    }
+
     /// A parser positioned at the start of `src`, with nothing read yet - the state both halves of
     /// the guard-equivalence test above need.
     fn whitespace_probe(src: &str, opts: JsonParseOptions) -> Parser<'_> {
