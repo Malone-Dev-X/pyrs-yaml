@@ -167,9 +167,158 @@ def test_every_spelling_of_mergeable_merges_a_resolution_only_bump(gate, mergeab
 def test_a_non_mergeable_value_is_refused_even_with_everything_else_green(gate, mergeable):
     """The failure mode the old truthy test could not see: `CONFLICTING` is a non-empty string and
     so passed `if not mergeable`, waving a conflicted PR through. An exact set refuses it, the other
-    enum spellings, and false/empty values alike."""
+    enum spellings, and false/empty values alike. This holds whenever `mergeStateStatus` does not
+    identify a merely behind branch; the next probe covers that one exception."""
     decision = gate.decide(_bot_pr(mergeable=mergeable), ["Cargo.lock"], "success")
     assert not decision.merge and "does not merge cleanly" in decision.reason, (mergeable, decision)
+
+
+# ── the transient mergeability race, measured on #904 (2026-12-28) ───────────────
+
+
+@pytest.mark.parametrize("mergeable", ["CONFLICTING", "UNKNOWN", "MERGEABLE ", False, None, ""])
+def test_a_behind_branch_with_transient_mergeable_defers_to_rebase(gate, mergeable):
+    """`gh pr view --json mergeable` briefly returned `CONFLICTING` for #904 right after another
+    lockfile bump landed on `main`, while `mergeStateStatus` was `BEHIND`. Refusing there stalled a
+    green PR indefinitely; handing it to `main()`'s rebase recovery lets `gh` decide on the real
+    contents and requires the rebased head to pass CI again."""
+    decision = gate.decide(_bot_pr(mergeable=mergeable, mergeStateStatus="BEHIND"), ["Cargo.lock"], "success")
+    assert decision.merge and "deferring to rebase" in decision.reason, (mergeable, decision)
+
+
+@pytest.mark.parametrize("status", ["CONFLICTING", "UNKNOWN", "DIRTY", "BLOCKED", "CLEAN", "", None])
+@pytest.mark.parametrize("mergeable", ["CONFLICTING", "UNKNOWN", False, None])
+def test_a_real_or_unresolved_conflict_is_refused_even_when_mergeable_is_transient(gate, status, mergeable):
+    """Falsification of the behind exception: only `BEHIND` defers to rebase. A measured
+    `CONFLICTING` status, any other enum value, and an unresolved `UNKNOWN`/absent status all stay
+    hard refusals - a branch that is genuinely conflicted must never reach the merge call."""
+    decision = gate.decide(_bot_pr(mergeable=mergeable, mergeStateStatus=status), ["Cargo.lock"], "success")
+    assert not decision.merge and "does not merge cleanly" in decision.reason, (status, mergeable, decision)
+
+
+@pytest.mark.parametrize(
+    "mergeable",
+    ["MERGEABLE", "Mergeable", True, "true", "1", 1, "CONFLICTING", "UNKNOWN", False, None, ""],
+)
+@pytest.mark.parametrize("status", ["CONFLICTING", "conflicting", "Conflicting"])
+def test_a_measured_conflicting_status_refuses_every_spelling_of_mergeable(gate, status, mergeable):
+    """Defence in depth for a split snapshot: GitHub's settled `mergeStateStatus` of `CONFLICTING`
+    must win even when `mergeable` still reports a stale `MERGEABLE`/`true`. Without this check the
+    mergeability branch is skipped on a truthy `mergeable` and `decide()` waves a conflict through.
+    """
+    decision = gate.decide(_bot_pr(mergeable=mergeable, mergeStateStatus=status), ["fuzz/Cargo.lock"], "success")
+    assert not decision.merge and "does not merge cleanly" in decision.reason, (status, mergeable, decision)
+
+
+@pytest.mark.parametrize(
+    "overrides,files,verdict,wanted",
+    [
+        ({"user": {"login": "someone"}}, ["Cargo.lock"], "success", "not the dependency bot"),
+        ({"state": "MERGED"}, ["Cargo.lock"], "success", "not open"),
+        ({"labels": [{"name": "needs-human"}]}, ["Cargo.lock"], "success", "refused by label"),
+        ({"labels": [{"name": "python-floor"}]}, ["fuzz/Cargo.lock"], "success", "refused by label"),
+        ({}, ["Cargo.toml"], "success", "Cargo.toml"),
+        ({}, ["python/pyrs_yaml/pyrs_yaml.pyi"], "success", "pyrs_yaml.pyi"),
+        ({}, ["Cargo.lock", "src/lib.rs"], "success", "src/lib.rs"),
+        ({}, ["Cargo.lock"], "failure", "reported failure"),
+        ({}, ["Cargo.lock"], "", "reported nothing"),
+        ({}, [], "success", "changed no files"),
+    ],
+)
+def test_behind_recovery_never_waives_another_safety_rule(gate, overrides, files, verdict, wanted):
+    """The transient-mergeability exception opens one narrow door - the `mergeable` check - and
+    nothing else. Every refusal that protects the branch survives a `BEHIND` status intact."""
+    pr = _bot_pr(mergeable="CONFLICTING", mergeStateStatus="BEHIND", **overrides)
+    decision = gate.decide(pr, files, verdict)
+    assert not decision.merge and wanted in decision.reason, (overrides, decision)
+
+
+def _snapshot(**overrides) -> dict:
+    """One `gh pr view` JSON payload for PR #904, with overridable mergeability fields."""
+    pr = {
+        "number": 904,
+        "state": "OPEN",
+        "author": {"login": "app/dependabot"},
+        "labels": [],
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "CLEAN",
+        "headRefOid": "deadbeef",
+    }
+    return {**pr, **overrides}
+
+
+def _stub_read_pr_gh(monkeypatch, gate, responses: list, calls: list) -> None:
+    """Stub `gh` and `gh_lines` with a scripted mergeability snapshot sequence.
+
+    `read_pr()` also asks for the CI verdict through `gh_lines()`, so stubbing only `gh()` would
+    still reach the network; pinning the verdict keeps these probes local and deterministic.
+    """
+
+    def fake_gh(*args):
+        calls.append(list(args))
+        assert responses, f"unexpected extra gh call: {args}"
+        return responses.pop(0)
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "org/pyrs-yaml")
+    monkeypatch.setattr(gate, "gh", fake_gh)
+    monkeypatch.setattr(gate, "gh_lines", lambda *args: ["success"])
+
+
+def test_read_pr_requests_merge_state_status_and_waits_for_settled_mergeability(monkeypatch, gate):
+    """`read_pr()` asks GitHub for `mergeStateStatus` and re-reads an unsettled snapshot with a
+    small, bounded delay. The transient `CONFLICTING` seen on #904 then resolves to `MERGEABLE` /
+    `BEHIND` without stalling the PR or inventing a pass."""
+    calls: list = []
+    responses = [
+        _snapshot(mergeable="CONFLICTING", mergeStateStatus="UNKNOWN"),
+        _snapshot(mergeable="MERGEABLE", mergeStateStatus="BEHIND"),
+        {"files": [{"path": "fuzz/Cargo.lock"}]},
+    ]
+    sleeps: list = []
+    _stub_read_pr_gh(monkeypatch, gate, responses, calls)
+    monkeypatch.setattr(gate.time, "sleep", lambda seconds: sleeps.append(seconds))
+
+    pr, files, verdict = gate.read_pr("904")
+    assert not responses
+    assert pr["mergeable"] == "MERGEABLE" and pr["mergeStateStatus"] == "BEHIND"
+    assert pr["user"] == {"login": "app/dependabot"}
+    assert files == ["fuzz/Cargo.lock"] and verdict == "success"
+    assert len(calls) == 3
+    assert all("mergeStateStatus" in call[call.index("--json") + 1] for call in calls[:2])
+    assert sleeps == [gate.MERGEABILITY_RETRY_DELAY_SECONDS]
+
+
+def test_read_pr_bounds_its_retry_on_a_permanently_unsettled_snapshot(monkeypatch, gate):
+    """An unanswered mergeability computation must not hang the runner and must not read as a
+    pass: the retry budget is finite, and `decide()` refuses whatever the last snapshot says."""
+    calls: list = []
+    responses = [_snapshot(mergeable=None, mergeStateStatus="UNKNOWN") for _ in range(gate.MERGEABILITY_READ_ATTEMPTS)]
+    responses.append({"files": [{"path": "fuzz/Cargo.lock"}]})
+    _stub_read_pr_gh(monkeypatch, gate, responses, calls)
+    monkeypatch.setattr(gate.time, "sleep", lambda seconds: None)
+
+    pr, files, verdict = gate.read_pr("904")
+    assert not responses
+    assert len(calls) == gate.MERGEABILITY_READ_ATTEMPTS + 1
+    assert verdict == "success" and files == ["fuzz/Cargo.lock"]
+    decision = gate.decide(pr, files, verdict)
+    assert not decision.merge and "does not merge cleanly" in decision.reason, decision
+
+
+def test_a_measured_conflict_status_does_not_trigger_a_retry(monkeypatch, gate):
+    """A real `CONFLICTING` status is an answer, not an unsettled computation: no polling delay."""
+    calls: list = []
+    responses = [
+        _snapshot(mergeable="CONFLICTING", mergeStateStatus="CONFLICTING"),
+        {"files": [{"path": "fuzz/Cargo.lock"}]},
+    ]
+    _stub_read_pr_gh(monkeypatch, gate, responses, calls)
+    monkeypatch.setattr(gate.time, "sleep", lambda seconds: pytest.fail("should not wait on a real conflict"))
+
+    pr, files, verdict = gate.read_pr("904")
+    assert len(calls) == 2
+    decision = gate.decide(pr, files, verdict)
+    assert not decision.merge and "does not merge cleanly" in decision.reason, decision
 
 
 def test_the_gh_cli_enum_spellings_merge_together(gate):
@@ -428,6 +577,13 @@ def test_the_selftest_covers_the_rules_the_docstring_claims(gate, capsys):
         "a MERGED pr waits",
         "the CLI MERGEABLE enum merges",
         "the CLI CONFLICTING enum waits",
+        "a measured CONFLICTING status waits",
+        "a measured CONFLICTING status overrides a stale MERGEABLE",
+        "an unsettled UNKNOWN status waits",
+        "a behind branch with transient CONFLICTING defers to rebase",
+        "behind does not waive the CI verdict",
+        "behind does not waive the path rule",
+        "behind does not waive a refusal label",
         "the CLI enum spellings merge together",
     ):
         assert name in printed, f"{name} is promised in prose and absent from the fixtures"
@@ -450,12 +606,13 @@ def _gh_result(returncode: int, stderr: str = "") -> subprocess.CompletedProcess
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout="", stderr=stderr)
 
 
-def _drive_merge(monkeypatch, gate, results: list, argv: list[str] | None = None):
+def _drive_merge(monkeypatch, gate, results: list, argv: list[str] | None = None, pr: dict | None = None):
     """Run `main()` on a green, lockfile-only bot PR with scripted `gh` results.
 
     Returns ``(exit_code, calls)``, where `calls` holds the argv of every `gh` invocation. Asserting
     the whole list - not just the exit code - is what catches an extra `update-branch` or a second
-    retry that a happy-path outcome would otherwise hide.
+    retry that a happy-path outcome would otherwise hide. `pr` can override the read snapshot to
+    exercise mergeability races through the real `decide()` / `main()` path.
     """
     calls: list[list[str]] = []
     remaining = list(results)
@@ -466,7 +623,7 @@ def _drive_merge(monkeypatch, gate, results: list, argv: list[str] | None = None
         assert remaining, f"unexpected extra gh call: {command}"
         return remaining.pop(0)
 
-    pr = _bot_pr(state="OPEN", mergeable="MERGEABLE")
+    pr = pr if pr is not None else _bot_pr(state="OPEN", mergeable="MERGEABLE")
     monkeypatch.setattr(gate, "read_pr", lambda number: (pr, ["Cargo.lock"], "success"))
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
     code = gate.main(argv if argv is not None else ["--pr", "883"])
@@ -572,3 +729,63 @@ def test_explain_never_merges_or_updates_a_branch(monkeypatch, gate):
     code, calls = _drive_merge(monkeypatch, gate, [], argv=["--pr", "883", "--explain"])
     assert code == 0
     assert calls == []
+
+
+def test_a_transient_conflicting_behind_pr_reaches_behind_recovery(monkeypatch, gate, capsys):
+    """The #904 incident end to end: `mergeable=CONFLICTING` with `mergeStateStatus=BEHIND` must
+    reach the existing behind-recovery block instead of being refused in `decide()`. No merge
+    happens until `gh` itself accepts the rebased head."""
+    pr = _bot_pr(state="OPEN", mergeable="CONFLICTING", mergeStateStatus="BEHIND")
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [
+            _gh_result(
+                2, "Pull request #904 is not mergeable: the head branch is not up to date with the base branch."
+            ),
+            _gh_result(0),
+            _gh_result(0),
+        ],
+        pr=pr,
+    )
+    assert code == 0
+    assert calls == [
+        ["gh", "pr", "merge", "883", "--rebase"],
+        ["gh", "pr", "update-branch", "883", "--rebase"],
+        ["gh", "pr", "merge", "883", "--rebase"],
+    ]
+    output = capsys.readouterr()
+    assert "deferring to rebase" in output.out
+    assert "branch is behind base; updating it and retrying once" in output.err
+
+
+def test_a_measured_conflict_never_reaches_the_merge_call(monkeypatch, gate):
+    """The other half of the probe: a genuine `CONFLICTING` merge state stops in `decide()` with
+    exit 1 (a refusal, not a run failure), so no `gh pr merge` is ever attempted."""
+    pr = _bot_pr(state="OPEN", mergeable="CONFLICTING", mergeStateStatus="CONFLICTING")
+    code, calls = _drive_merge(monkeypatch, gate, [], pr=pr)
+    assert code == 1
+    assert calls == []
+
+
+def test_a_stale_mergeable_beside_a_measured_conflict_never_reaches_the_merge_call(monkeypatch, gate):
+    """QA Round 1 falsification: `mergeable=MERGEABLE` or `True` alongside
+    `mergeStateStatus=CONFLICTING` must stop in `decide()` with exit 1 and zero `gh` calls."""
+    for mergeable in ("MERGEABLE", True):
+        pr = _bot_pr(state="OPEN", mergeable=mergeable, mergeStateStatus="CONFLICTING")
+        code, calls = _drive_merge(monkeypatch, gate, [], pr=pr)
+        assert code == 1 and calls == [], (mergeable, code, calls)
+
+
+def test_a_conflict_reported_by_gh_during_merge_is_not_retried(monkeypatch, gate):
+    """Even if GitHub flips to a real conflict after `decide()`, `gh pr merge` refuses it and
+    `main()` returns 2 without attempting a rebase that would paper over the conflict."""
+    pr = _bot_pr(state="OPEN", mergeable="CONFLICTING", mergeStateStatus="BEHIND")
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [_gh_result(2, "Pull request #904 has merge conflicts that must be resolved")],
+        pr=pr,
+    )
+    assert code == 2
+    assert calls == [["gh", "pr", "merge", "883", "--rebase"]]

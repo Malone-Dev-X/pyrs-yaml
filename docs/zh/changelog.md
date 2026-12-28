@@ -18,6 +18,14 @@ status: new
 
 ### [Unreleased]
 
+#### 修复
+
+- **依赖自动合并不再被瞬时 mergeability 误拒** —— 另一条 lockfile 更新落入 `main` 后，
+  GitHub 重算 mergeability 期间可能把仅落后于基线的分支短暂报成 `CONFLICTING`。
+  `scripts/dependency_merge_gate.py` 现一并读取 `mergeStateStatus`，对未确定的快照做有界重读，
+  并把 `BEHIND` 分支交回既有 rebase 恢复流程而非提前拒绝；实测为 `CONFLICTING` 的状态、
+  其余全部安全规则以及 rebase 后新 head 的必需检查仍然生效。
+
 ### [v0.20.4] — 2026-12-28
 
 <details markdown="1">

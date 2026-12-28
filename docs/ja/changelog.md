@@ -16,6 +16,16 @@ status: new
 
 ### [Unreleased]
 
+#### 修正
+
+- **依存関係の自動マージが一時的な mergeability 誤判定で止まらなくなった** —— 別の
+  lockfile 更新が `main` に取り込まれた直後、GitHub が mergeability を再計算する間、
+  ベースより遅れているだけのブランチが一時的に `CONFLICTING` と報告されることがあります。
+  `scripts/dependency_merge_gate.py` は `mergeStateStatus` も読み取り、未確定のスナップショットを
+  上限付きで再読込し、`BEHIND` のブランチを既存の rebase 復旧へ渡すようになりました。
+  確定した `CONFLICTING`、他の安全規則、rebase 後の新しい head の必須チェックは
+  変わらず適用されます。
+
 ### [v0.20.4] — 2026-12-28
 
 <details markdown="1">
