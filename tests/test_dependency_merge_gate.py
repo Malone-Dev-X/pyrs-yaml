@@ -197,6 +197,20 @@ def test_a_real_or_unresolved_conflict_is_refused_even_when_mergeable_is_transie
 
 
 @pytest.mark.parametrize(
+    "mergeable",
+    ["MERGEABLE", "Mergeable", True, "true", "1", 1, "CONFLICTING", "UNKNOWN", False, None, ""],
+)
+@pytest.mark.parametrize("status", ["CONFLICTING", "conflicting", "Conflicting"])
+def test_a_measured_conflicting_status_refuses_every_spelling_of_mergeable(gate, status, mergeable):
+    """Defence in depth for a split snapshot: GitHub's settled `mergeStateStatus` of `CONFLICTING`
+    must win even when `mergeable` still reports a stale `MERGEABLE`/`true`. Without this check the
+    mergeability branch is skipped on a truthy `mergeable` and `decide()` waves a conflict through.
+    """
+    decision = gate.decide(_bot_pr(mergeable=mergeable, mergeStateStatus=status), ["fuzz/Cargo.lock"], "success")
+    assert not decision.merge and "does not merge cleanly" in decision.reason, (status, mergeable, decision)
+
+
+@pytest.mark.parametrize(
     "overrides,files,verdict,wanted",
     [
         ({"user": {"login": "someone"}}, ["Cargo.lock"], "success", "not the dependency bot"),
@@ -564,6 +578,7 @@ def test_the_selftest_covers_the_rules_the_docstring_claims(gate, capsys):
         "the CLI MERGEABLE enum merges",
         "the CLI CONFLICTING enum waits",
         "a measured CONFLICTING status waits",
+        "a measured CONFLICTING status overrides a stale MERGEABLE",
         "an unsettled UNKNOWN status waits",
         "a behind branch with transient CONFLICTING defers to rebase",
         "behind does not waive the CI verdict",
@@ -751,6 +766,15 @@ def test_a_measured_conflict_never_reaches_the_merge_call(monkeypatch, gate):
     code, calls = _drive_merge(monkeypatch, gate, [], pr=pr)
     assert code == 1
     assert calls == []
+
+
+def test_a_stale_mergeable_beside_a_measured_conflict_never_reaches_the_merge_call(monkeypatch, gate):
+    """QA Round 1 falsification: `mergeable=MERGEABLE` or `True` alongside
+    `mergeStateStatus=CONFLICTING` must stop in `decide()` with exit 1 and zero `gh` calls."""
+    for mergeable in ("MERGEABLE", True):
+        pr = _bot_pr(state="OPEN", mergeable=mergeable, mergeStateStatus="CONFLICTING")
+        code, calls = _drive_merge(monkeypatch, gate, [], pr=pr)
+        assert code == 1 and calls == [], (mergeable, code, calls)
 
 
 def test_a_conflict_reported_by_gh_during_merge_is_not_retried(monkeypatch, gate):

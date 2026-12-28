@@ -26,7 +26,9 @@ after another PR lands on `main`), `gh pr view --json mergeable` can briefly rep
 `UNKNOWN` for a branch that is only `BEHIND` base. `read_pr()` re-reads an unsettled snapshot a
 bounded number of times, and `decide()` consults `mergeStateStatus` so a transient `mergeable` on a
 `BEHIND` branch is handed to `main()`'s rebase recovery instead of being mistaken for a conflict.
-GitHub still refuses a real conflict at `gh pr merge` / `gh pr update-branch`, and the rebased head
+Conversely, a settled `mergeStateStatus` of `CONFLICTING` is refused even when `mergeable` still
+reports a stale `MERGEABLE`. GitHub still refuses a real conflict at `gh pr merge` /
+`gh pr update-branch`, and the rebased head
 still has to pass `Test matrix (all legs)` on a later CI completed event.
 
 The rule about release notes lives in `check_changelog_coupling.py`, which this script's allowlist is
@@ -72,6 +74,11 @@ DEPENDABOT_LOGINS = frozenset({"dependabot[bot]", "app/dependabot", "dependabot"
 #: that an API shim can emit. An exact set keeps `CONFLICTING`/`UNKNOWN`/`false`/empty refused:
 #: a truthy test over a non-empty string would wave a conflicted pull request through.
 MERGEABLE_VALUES = frozenset({"mergeable", "true", "1"})
+
+#: A settled `mergeStateStatus == CONFLICTING` is GitHub's authoritative conflict verdict and is
+#: refused regardless of what `mergeable` says. The two fields can disagree during recomputation,
+#: and a stale `MERGEABLE`/`true` beside a measured `CONFLICTING` must never reach `gh pr merge`.
+CONFLICTING_MERGE_STATE = "conflicting"
 
 #: `mergeStateStatus == BEHIND` means the head merely trails base; GitHub's `mergeable` field can
 #: transiently disagree (`CONFLICTING`/`UNKNOWN`/null) while mergeability is recomputed after
@@ -166,6 +173,9 @@ def decide(pr: dict, files: list[str], verdict: str) -> Decision:
     # The one exception is a branch GitHub reports as merely `BEHIND` base: its `mergeable` value
     # can transiently be `CONFLICTING` while mergeability is recomputed, so defer the verdict to
     # `main()`'s rebase recovery and to `gh`'s actual merge result rather than refusing here.
+    # A measured `CONFLICTING` state always wins over `mergeable`, including a stale `MERGEABLE`.
+    if merge_state_status(pr) == CONFLICTING_MERGE_STATE:
+        return Decision(False, "the branch does not merge cleanly onto its base")
     behind_recovery = ""
     if str(pr.get("mergeable", True)).casefold() not in MERGEABLE_VALUES:
         if merge_state_status(pr) != BEHIND_MERGE_STATE:
@@ -372,6 +382,12 @@ def selftest() -> int:
         (
             "a measured CONFLICTING status waits",
             decide({**bot, "mergeable": "CONFLICTING", "mergeStateStatus": "CONFLICTING"}, ["Cargo.lock"], "success"),
+            False,
+            "does not merge cleanly",
+        ),
+        (
+            "a measured CONFLICTING status overrides a stale MERGEABLE",
+            decide({**bot, "mergeable": "MERGEABLE", "mergeStateStatus": "CONFLICTING"}, ["Cargo.lock"], "success"),
             False,
             "does not merge cleanly",
         ),

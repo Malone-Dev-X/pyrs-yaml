@@ -16965,4 +16965,7 @@ and every `UNKNOWN`/absent status still returns refusal. `tests/test_dependency_
 and the script's `--selftest` carry bidirectional probes: behind with transient `CONFLICTING`/
 `UNKNOWN` reaches behind-recovery, a measured `CONFLICTING` never reaches `gh pr merge`, and
 author, state, refusal labels, disallowed paths, no-files and non-success verdict all still refuse
-even under `BEHIND`. No workflow permission, branch protection or exit-code convention changed.
+even under `BEHIND`. QA Round 1 also falsified a split-snapshot hole: `mergeable` of `MERGEABLE`
+or `true` alongside a settled `mergeStateStatus` of `CONFLICTING` skipped the mergeability branch
+entirely, so `decide()` now refuses a measured `CONFLICTING` status before consulting `mergeable`.
+No workflow permission, branch protection or exit-code convention changed.
