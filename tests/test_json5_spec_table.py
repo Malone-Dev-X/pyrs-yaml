@@ -234,13 +234,19 @@ DIRECT_ROUTE_DOCS = [
     ("strict json keeps its own fast path", '{"a": 1}'),
 ]
 
-# An escaped character is outside the byte scanner's subset, so adding this
-# member to a document forces the whole document down the real AST fallback:
-# `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the JSON5 schema.
+# A line continuation is deliberately outside the byte scanner's subset, so
+# adding this member to a document forces the whole document down the real AST
+# fallback: `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the
+# JSON5 schema. `\\` + LF is swallowed by the AST's `line_continuation`, so the
+# decoded value is still `"A"`; the byte scanner rejects `\` followed by LF
+# because it is not one of its allowed escapes and bails on the whole document.
+# An earlier guard used `\\u0041`, but once the direct route supports `\\u`
+# escapes that trigger stopped forcing the fallback and silently turned the
+# equivalence oracle into direct-vs-direct.
 # Emitting YAML with `from_json5` and re-reading it is NOT that route: a signed
 # hex int becomes the string `-0x1F` on the way out, and a deeply nested tree
 # hits the YAML reader's recursion limit before it ever reaches the same depth.
-GUARD_MEMBER = ', __guard__: "' + UESC + '0041"'
+GUARD_MEMBER = ', __guard__: "' + BS + "\n" + 'A"'
 
 
 def forced_fallback_document(doc):
@@ -288,12 +294,12 @@ def assert_nested_lists_equal(left, right, depth):
 def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
     """The scanner and the AST must share the 1000-container limit exactly.
 
-    The paired document spells the innermost scalar as `\\u0041`, which decodes
-    to the same `A` but forces the AST route, so both columns below are measured
-    through `load_json5` with the same depth and the same end value.
+    The paired document spells the innermost scalar as `\\` + LF + `A`, which
+    decodes to the same `A` but forces the AST route, so both columns below are
+    measured through `load_json5` with the same depth and the same end value.
     """
     direct_doc = "[" * depth + '"A"' + "]" * depth
-    fallback_doc = "[" * depth + '"' + UESC + '0041"' + "]" * depth
+    fallback_doc = "[" * depth + '"' + BS + "\n" + 'A"' + "]" * depth
     if accepted:
         assert_nested_lists_equal(pyrs_yaml.load_json5(direct_doc), pyrs_yaml.load_json5(fallback_doc), depth)
     else:

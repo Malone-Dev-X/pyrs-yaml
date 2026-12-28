@@ -1766,3 +1766,19 @@ helper) returned the row to 78,951,316 — but left no place for the close-time 
 which is the P0 fix for comment-split keys. Keeping the required close-time branch and the
 `insert_full` call shape verbatim was judged worth +0.170%; no baseline was rewritten and no
 tolerance was widened.
+
+## Guard migration for the direct-route equivalence oracle (2026-12-11)
+<!-- landed: tests/test_json5_spec_table.py::GUARD_MEMBER -->
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::load_json5 -->
+
+The direct-route equivalence tests obtain their oracle by injecting a member that the byte
+scanner must refuse into the *same document*, so `load_json5` runs the real AST settlement
+(`resolve_tags` + `node_to_pyobject_resolving_anchors` under the JSON5 schema). That guard used
+to be `\\u0041`, which decoded to `"A"` and bailed while `\\u` escapes were outside the
+scanner's subset. Once `\\u` escapes are supported directly, that trigger stops forcing the
+fallback and the oracle silently compares direct against direct. The guard is therefore migrated
+to a line continuation (`\` + LF + `A`): the AST's `line_continuation` swallows `\` + LF and
+still decodes `"A"`, while the byte scanner rejects `\` followed by LF because it is not in the
+allowed escape set and bails on the whole document. The depth boundary test's innermost scalar
+migrates to the same trigger so its 999/1000/1001 AST comparison stays real. Neither change
+alters `load_json5`'s grammar; only the test's forced-fallback lever moves.
