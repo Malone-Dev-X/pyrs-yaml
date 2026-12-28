@@ -361,12 +361,10 @@ pub fn bench_load_json(json: &str) -> Result<usize, pyo3::PyErr> {
 
 /// Feature-gated seam for the JSON5 dialect loader's whole route, source text to Python object.
 ///
-/// `load_json5` tries `json5_fast::try_load` directly before the AST: `json5_fast`
-/// covers the canonical strict-JSON subset with identical values, so the extra
-/// [`bench_load_json`] probe was pure duplicate work. This seam prices the
-/// JSON5-specific route; the harness pins it with [`json5_route_is_fast`] and
-/// [`json_route_is_fast`] so it cannot silently price either the AST fallback or
-/// the strict-JSON reader instead.
+/// `load_json5` tries [`bench_load_json`]'s reader first and, when it bails on dialect spelling,
+/// falls through to `json5_fast::try_load` before the AST. This seam prices the JSON5-specific
+/// route; the harness pins it with [`json5_route_is_fast`] and [`json_route_is_fast`] so it cannot
+/// silently price either the AST fallback or the strict-JSON reader instead.
 #[cfg(feature = "ir-gate")]
 #[doc(hidden)]
 pub fn bench_load_json5(json: &str) -> Result<usize, pyo3::PyErr> {
@@ -906,19 +904,27 @@ pub(crate) fn load_json5(
     duplicate_keys: Option<&str>,
 ) -> PyResult<Py<PyAny>> {
     let engine_policy = json_duplicate_keys(duplicate_policy(None, duplicate_keys)?);
-    // The byte reader does not inspect key identity. Only the two policies that
+    // Neither byte reader inspects key identity. Only the two policies that
     // need to see every member go through the AST parser, once.
     let fast_eligible = !matches!(
         engine_policy,
         JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
     );
-    // The JSON5 byte scanner is the single direct entry point for `load_json5`:
-    // it handles canonical strict-JSON documents with the same values as
-    // `json_fast`, plus dialect spellings (UTF-8 string bodies, Unicode
-    // identifier keys, `\uXXXX` escapes including surrogate pairs, comments and
-    // trailing commas), and bails on the whole document for anything else (line
-    // continuations, escaped identifier keys, malformed tokens, over-deep
-    // nesting), so the grammar and its errors stay unchanged.
+    // The strict-JSON fast path accepts only the canonical strict-JSON subset,
+    // which is a legal JSON5 document with the same resolved value, so routing
+    // through it cannot widen or shift the grammar: single-quoted strings, unquoted keys,
+    // `.5`, `0x…`, `+1`, `Infinity`/`NaN`, comments and trailing commas are all
+    // outside what it accepts, and it bails on the whole document — never
+    // partway — leaving the path below to resolve them.
+    if fast_eligible && let Some(value) = crate::py::json_fast::try_load(py, json_str) {
+        return Ok(value);
+    }
+    // The JSON5 byte scanner accepts the subset it can resolve exactly like
+    // the AST settlement below — UTF-8 string bodies, Unicode identifier keys,
+    // and `\uXXXX` escapes (including surrogate pairs) — and bails on the whole
+    // document for anything else (line continuations, escaped identifier keys,
+    // exotic whitespace, malformed tokens, over-deep nesting), so the grammar
+    // and its errors stay unchanged.
     if fast_eligible && let Some(value) = crate::py::json5_fast::try_load(py, json_str) {
         return Ok(value);
     }
