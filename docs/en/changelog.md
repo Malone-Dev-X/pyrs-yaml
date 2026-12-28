@@ -17,6 +17,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Performance
+
+- **JSON5 direct reader covers UTF-8 text, Unicode keys and `\u` escapes** — `load_json5` now
+  resolves UTF-8 string bodies, Unicode identifier keys and `\uXXXX` escapes (including surrogate
+  pairs) on the byte scanner, and reuses repeated member-name strings on large documents; a whole
+  document still bails to the AST for line continuations, escaped keys, exotic whitespace and bad
+  escapes. In one same-session nine-batch pairing (`ROUNDS=9`, `TARGET_SECONDS=0.1`), direct vs
+  forced-AST ratios rose from 1.28x / 1.38x / 4.66x to 5.09x / 4.34x / 6.73x on
+  `unicode_values` / `u_escape` / `medium_120`, with `medium_120` 30.041 → 20.158 µs and
+  `same_object=True`; ratios are same-session comparisons, not absolute clocks.
+
 #### Fixed
 
 - **Dependency auto-merge survives transient mergeability** — after another lockfile bump lands

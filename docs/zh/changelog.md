@@ -18,6 +18,15 @@ status: new
 
 ### [Unreleased]
 
+#### 性能
+
+- **JSON5 直读器覆盖 UTF-8 文本、Unicode 键与 `\u` 转义** —— `load_json5` 现于字节扫描器直接
+  解析 UTF-8 字符串体、Unicode 裸标识符键与 `\uXXXX` 转义（含代理对），并在大文档上复用重复的
+  成员名字符串；行续、带转义的键、非常规空白与非法转义仍整篇回退 AST。在同会话九批次配对
+  （`ROUNDS=9`、`TARGET_SECONDS=0.1`）中，`unicode_values` / `u_escape` / `medium_120` 的直读
+  对强制 AST 比值由 1.28x / 1.38x / 4.66x 升至 5.09x / 4.34x / 6.73x，其中 `medium_120`
+  从 30.041 µs 降至 20.158 µs 且 `same_object=True`；比值仅为同会话比较，非绝对时钟。
+
 #### 修复
 
 - **依赖自动合并不再被瞬时 mergeability 误拒** —— 另一条 lockfile 更新落入 `main` 后，

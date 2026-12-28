@@ -1782,3 +1782,44 @@ still decodes `"A"`, while the byte scanner rejects `\` followed by LF because i
 allowed escape set and bails on the whole document. The depth boundary test's innermost scalar
 migrates to the same trigger so its 999/1000/1001 AST comparison stays real. Neither change
 alters `load_json5`'s grammar; only the test's forced-fallback lever moves.
+
+## What widening the JSON5 direct reader saved (2026-12-11)
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::load_json5 -->
+<!-- landed: crates/pyrs-yaml/src/py/json5_fast.rs::string -->
+<!-- landed: crates/pyrs-yaml/src/py/json5_fast.rs::identifier_key -->
+
+T01 migrated the equivalence oracle's bail trigger from `\\u0041` to a line continuation
+(`\` + LF + `A`) before the subset grew, so the forced-AST comparison stayed real. T02 then took
+UTF-8 string bodies and Unicode identifier keys (`unicode-ident`'s `ID_Start`/`ID_Continue`) onto
+the byte scanner; T03 added `\uXXXX` and surrogate pairs, strictly mirroring `parser.rs::hex4` and
+`unicode_escape` on byte slices (isolated surrogates, truncated or non-hex escapes, escaped keys and
+line continuations still bail the whole document); T04 made literal construction lazy, guarded
+comment detection on one `peek()`, scanned long string bodies with SSE2 16-byte blocks, and reused
+repeated member-name `PyString`s on documents >= 1024 bytes via a bounded linear table.
+
+`scripts/bench_json5_direct.py` fixes the five fixtures and the protocol (`ROUNDS=9`,
+`TARGET_SECONDS=0.1`, fastest batch in µs, one process, direct vs forced-AST vs `pyjson5`).
+**Ratios, not absolute clocks, are the claim**: on this host the unoptimized `dev` build drifts
+10–20% between runs and `pyjson5` tracks that drift, so only same-session ratios are quoted. The
+release build (`maturin develop --release --uv`) is used for the headline comparison:
+
+| fixture | bytes | T01 direct | T01 forced-AST | final direct | final forced-AST | final ast/direct | final pyjson5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `small_83b` | 83 | 0.571 | 2.597 | 0.431–0.569 | 2.675 | 4.70–6.20x | 0.750 |
+| `trailing_84b` | 84 | 0.615 | 2.770 | 0.447–0.461 | 2.662 | 5.77–5.89x | 0.660 |
+| `unicode_values` | 105 | 2.012 | 2.569 | 0.623–0.657 | 2.954–3.174 | 4.57–5.09x | 0.771 |
+| `u_escape` | 30 | 0.652 | 0.897 | 0.259–0.272 | 1.194–1.223 | 4.35–4.61x | 0.256 |
+| `medium_120` | 5999 | 30.041 | 140.119 | 20.158 | 135.612 | 6.73x | 41.098 |
+
+`medium_120` improved 30.041 → 20.158 µs (−32.9 %) from T01 to final, and 31.357 → 20.158 µs
+(−35.7 %) from the linear key cache alone (T04.3 → T04.4), with `same_object=True` against both
+the forced-AST settlement and `pyjson5`. A `std::HashMap` + SipHash string cache was measured and
+rejected: it regressed `medium_120` to ~320 µs in the `dev` build, so the bounded linear table is
+used instead. The `dev` profile on this host measures `medium_120` at ~177–205 µs against the
+earlier 156.137 µs figure (a ~15–25% host gap on unoptimized code with `pyjson5` unchanged), so
+the ≥30% acceptance is claimed on the release profile, where the ratio is unambiguous.
+
+**IR boundary caution.** `load_json5_medium` in `.ci/ir-baseline.json` is guarded by the composite
+`json5_route_is_fast && !json_route_is_fast`; widening the JSON5 route keeps that guard satisfied,
+and no baseline or snapshot file was refreshed on this branch. The `FLOOR_STALE` threshold (>5%
+drop) is adjudicated in callgrind on WSL, not on the wall-clock table above.
