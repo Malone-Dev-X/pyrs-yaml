@@ -273,6 +273,7 @@ DIRECT_ROUTE_DOCS = [
     ("four-digit unicode escape", '{a: "' + UESC + '00e9"}'),
     ("surrogate pair escape", '{a: "' + UESC + "D83D" + UESC + 'DE00"}'),
     ("unicode escape after utf-8 content", "{a: '中文" + UESC + "0041'}"),
+    ("long utf-8 body with escapes", "{a: '" + "中文数据" * 16 + UESC + "0041" + "', b: 'x'}"),
 ]
 
 # A line continuation is deliberately outside the byte scanner's subset, so

@@ -49,6 +49,38 @@ fn hex4(bytes: &[u8], at: usize) -> Option<u32> {
     Some(value)
 }
 
+/// Advance across a long JSON5 string body sixteen bytes at a time, stopping
+/// on the opening quote, a backslash, LF or CR. UTF-8 continuation bytes are
+/// never equal to those ASCII stop bytes, so a vector scan cannot leave the
+/// string body and the scalar fallback resumes on an exact UTF-8 boundary.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+fn body_stop_sse2(bytes: &[u8], mut pos: usize, quote: u8) -> usize {
+    use core::arch::x86_64::*;
+    let len = bytes.len();
+    // SAFETY: SSE2 is in the x86_64 baseline, and every load is guarded by
+    // `pos + 16 <= len`, so the 16-byte vector lies entirely inside `bytes`.
+    unsafe {
+        let q = _mm_set1_epi8(quote as i8);
+        let slash = _mm_set1_epi8(b'\\' as i8);
+        let lf = _mm_set1_epi8(b'\n' as i8);
+        let cr = _mm_set1_epi8(b'\r' as i8);
+        while pos + 16 <= len {
+            let v = _mm_loadu_si128(bytes.as_ptr().add(pos) as *const __m128i);
+            let m = _mm_or_si128(
+                _mm_or_si128(_mm_cmpeq_epi8(v, q), _mm_cmpeq_epi8(v, slash)),
+                _mm_or_si128(_mm_cmpeq_epi8(v, lf), _mm_cmpeq_epi8(v, cr)),
+            );
+            let mask = _mm_movemask_epi8(m) as u32;
+            if mask != 0 {
+                return pos + mask.trailing_zeros() as usize;
+            }
+            pos += 16;
+        }
+    }
+    pos
+}
+
 impl<'a> Scanner<'a> {
     fn new(s: &'a str) -> Self {
         Scanner {
@@ -183,6 +215,11 @@ impl<'a> Scanner<'a> {
         let start = self.pos;
         let bytes = self.src;
         let mut i = self.pos;
+        // Only long bodies pay the vector setup; short strings stay scalar.
+        #[cfg(target_arch = "x86_64")]
+        if bytes.len() - i >= 32 {
+            i = body_stop_sse2(bytes, i, quote);
+        }
         let mut first_escape: Option<usize> = None;
         loop {
             let b = *bytes.get(i)?;
