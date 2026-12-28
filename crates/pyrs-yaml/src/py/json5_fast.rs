@@ -75,6 +75,11 @@ impl<'a> Scanner<'a> {
                     break;
                 }
             }
+            // Only `/` can open a comment; skip the two `starts_with` checks
+            // on ordinary bytes (mirrors `parser.rs::at_separation`).
+            if self.peek() != Some(b'/') {
+                break;
+            }
             if self.src[self.pos..].starts_with(b"//") {
                 self.pos += 2;
                 while let Some(&b) = self.src.get(self.pos) {
