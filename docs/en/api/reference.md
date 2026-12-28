@@ -736,7 +736,7 @@ See [Exceptions](exceptions.md) for full details.
 ### :material-information: Version
 
 ```python
-__version__ = "0.20.3"
+__version__ = "0.20.4"
 ```
 
 ## Generated API reference

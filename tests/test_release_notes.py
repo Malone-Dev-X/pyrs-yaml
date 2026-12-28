@@ -70,8 +70,13 @@ def test_unknown_tag_exits_2_rather_than_publishing_empty_notes():
 
 
 def test_unfolded_block_exits_2(tmp_path: Path):
-    text = CHANGELOG.read_text(encoding="utf-8").replace('<details markdown="1">', "<details>", 1)
-    rc, out, err = _run("v0.20.3", text, tmp_path)
+    # Mutate only the target version's fold: replacing the first fold in the file
+    # would hit whatever newer release happens to sit at the top today.
+    text = CHANGELOG.read_text(encoding="utf-8")
+    head, sep, tail = text.partition("## [v0.20.3] — 2026-12-25")
+    assert sep
+    tail = tail.replace('<details markdown="1">', "<details>", 1)
+    rc, out, err = _run("v0.20.3", head + sep + tail, tmp_path)
     assert rc == 2
     assert not out
     assert "not folded" in err

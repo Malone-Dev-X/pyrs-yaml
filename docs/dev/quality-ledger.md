@@ -16924,3 +16924,18 @@ no workflow change, no action pin, no new dependency. Reopen only if the action 
 tagged SHA and a stable release cadence, the toolchain provenance is verifiable, a canary proves
 `maturin-action` produces an importable macOS arm64 wheel that passes `wheel_smoke.py`, the
 licensing question is resolved, and macOS runner unavailability still blocks releases.
+
+### (pr) v0.20.4 ships the accumulated corrections and first exercises the changelog release path (2026-12-28)
+
+The ROADMAP had no scope open for `v0.20.4`, so the four post-v0.20.3 pull requests (#898–#901)
+close on that patch number rather than opening a new minor line. Two reasons made shipping more
+valuable than another audit round: PyPI's immutable `0.20.3` summary still described INI and XML
+as read-only, contradicting the headline write-back shipped in that very version, and the new
+`pyrs_yaml.from_ini` / `YamlDocument.to_csv/to_ini/to_xml` API surface from `(po)` was stranded
+on `main`. The release commit bumps the twelve workspace crates plus both lockfiles and the four
+`__version__` doc mirrors, folds the four entries into all five changelogs with the INI-inclusive
+`<!-- released-formats: ... -->` marker, adds the ROADMAP row and shifts the open-scope line to
+`v0.20.5`. It is also the first live run of `scripts/release_notes.py` introduced in `(pn)`:
+the GitHub Release body now comes from the canonical `CHANGELOG.md` block instead of PR titles.
+No instruction-count baseline was regenerated and no compiler pin moved; every gate passed
+against the committed baseline. Virtualised macOS-on-Linux CI remains NO-GO under `(pq)`.

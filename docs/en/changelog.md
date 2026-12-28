@@ -17,6 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+### [v0.20.4] — 2026-12-28
+
+<details markdown="1">
+<summary>Bidirectional storefronts · full dialect conversion parity · native release notes</summary>
+
 #### Added
 
 - **Python CLI `to-json -A` uses the native JSON writer** — the multi-document path used
@@ -46,6 +51,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   matching the `to_ini` / `to_xml` writers shipped in v0.20.3. `scripts/check_doc_freshness.py`
   adds rule R5 to reject read-only or writerless qualifiers on any `writer=True` family and to
   require a positive bidirectional claim; `prek.toml` now fires the hook on those pages too.
+
+</details>
 
 ### [v0.20.3] — 2026-12-25
 
