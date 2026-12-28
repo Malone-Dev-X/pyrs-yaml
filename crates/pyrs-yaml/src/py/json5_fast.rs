@@ -8,10 +8,12 @@
 //!
 //! Correctness is *only* by whole-document bail: anything the scanner cannot
 //! prove equivalent to the AST route — line continuations, escaped identifier
-//! keys, exotic whitespace (NBSP/Zs/LS/PS/BOM), malformed tokens, over-deep
-//! nesting — returns `None` and the caller runs the existing
-//! `pyrs_json::from_json5` path. The fast path must never widen or shift
-//! `load_json5`'s grammar; see `docs/dev/perf.md` for the measured case.
+//! keys, malformed tokens, over-deep nesting — returns `None` and the caller
+//! runs the existing `pyrs_json::from_json5` path. The fast path must never
+//! widen or shift `load_json5`'s grammar; see `docs/dev/perf.md` for the
+//! measured case. The 25 code points of JSON5 whitespace are matched by exact
+//! UTF-8 byte sequences below; any other high byte stops the scanner and the
+//! whole document falls back to the AST.
 
 use std::borrow::Cow;
 
@@ -92,6 +94,34 @@ fn body_stop_sse2(bytes: &[u8], mut pos: usize, quote: u8) -> usize {
     pos
 }
 
+/// Length of the JSON5 whitespace UTF-8 sequence starting at `pos`, or `None`
+/// when the byte there does not begin one of the 25 `is_json5_ws` code points.
+///
+/// The non-ASCII members are matched as whole byte sequences so `pos` always
+/// lands on a char boundary: neither `pos += 1` nor a `self.text[pos..]` slice
+/// ever splits a multi-byte character. U+0085 (NEL) and U+001C..=U+001F are
+/// deliberately absent — they are not JSON5 separation, so they stop the
+/// scanner and the whole document bails to the AST, which rejects them.
+#[inline(never)]
+fn json5_ws_advance(src: &[u8], pos: usize) -> Option<usize> {
+    match src.get(pos..)? {
+        [b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c, ..] => Some(1),
+        // U+00A0 NBSP
+        [0xC2, 0xA0, ..] => Some(2),
+        // U+1680 OGHAM SPACE MARK
+        [0xE1, 0x9A, 0x80, ..] => Some(3),
+        // U+2000..=U+200A (11 Zs separators), U+2028 LS, U+2029 PS, U+202F NNBSP
+        [0xE2, 0x80, 0x80..=0x8A | 0xA8 | 0xA9 | 0xAF, ..] => Some(3),
+        // U+205F MEDIUM MATHEMATICAL SPACE
+        [0xE2, 0x81, 0x9F, ..] => Some(3),
+        // U+3000 IDEOGRAPHIC SPACE
+        [0xE3, 0x80, 0x80, ..] => Some(3),
+        // U+FEFF ZERO WIDTH NO-BREAK SPACE
+        [0xEF, 0xBB, 0xBF, ..] => Some(3),
+        _ => None,
+    }
+}
+
 impl<'a> Scanner<'a> {
     fn new(s: &'a str) -> Self {
         Scanner {
@@ -129,36 +159,59 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Consume ASCII whitespace and JSON5 comments. Non-ASCII whitespace
-    /// (NBSP, LS, PS, …) is deliberately outside this subset: the general
-    /// path owns those bytes and their resolution rules.
-    ///
-    /// An unterminated block comment rewinds to its opening `/`, which makes
-    /// the next value (or the trailing-content check) bail rather than
-    /// silently accepting a malformed document.
+    /// Advance past a `//` comment up to (but not including) ASCII LF/CR.
+    /// LS/PS do not terminate it, matching `parser.rs::ws_extended`.
     #[inline]
+    fn skip_line_comment(&mut self) {
+        self.pos += 2;
+        while let Some(&b) = self.src.get(self.pos) {
+            if b == b'\n' || b == b'\r' {
+                break;
+            }
+            self.pos += 1;
+        }
+    }
+
+    /// Consume all 25 JSON5 whitespace code points and JSON5 comments.
+    /// Every non-ASCII member is consumed by [`json5_ws_advance`] as a whole
+    /// UTF-8 sequence; anything else (including U+0085 NEL and U+001C..=U+001F)
+    /// leaves `self.pos` on a char boundary for the caller to bail on.
+    ///
+    /// A `//` comment terminates only on ASCII LF/CR — LS/PS do not end it,
+    /// matching `parser.rs::ws_extended`. An unterminated block comment rewinds
+    /// to its opening `/`, which makes the next value (or the trailing-content
+    /// check) bail rather than silently accepting a malformed document.
+    #[inline(always)]
     fn skip_ws(&mut self) {
         loop {
+            // 0x09..=0x0D (tab, LF, VT, FF, CR) plus space: Rust's
+            // `is_ascii_whitespace` omits VT (0x0B), so spell the contiguous
+            // range directly — one subtraction and two comparisons per byte.
             while let Some(&b) = self.src.get(self.pos) {
-                if b.is_ascii_whitespace() {
+                if b.wrapping_sub(0x09) <= 4 || b == b' ' {
                     self.pos += 1;
                 } else {
                     break;
                 }
             }
-            // Only `/` can open a comment; skip the two `starts_with` checks
-            // on ordinary bytes (mirrors `parser.rs::at_separation`).
-            if self.peek() != Some(b'/') {
-                break;
+            // Only `/` can open a comment and only a high byte can start a
+            // non-ASCII JSON5 whitespace sequence; skip both checks on every
+            // ordinary byte (mirrors `parser.rs::at_separation`).
+            let Some(b) = self.peek() else {
+                return;
+            };
+            if b >= 0x80 {
+                let Some(len) = json5_ws_advance(self.src, self.pos) else {
+                    return;
+                };
+                self.pos += len;
+                continue;
+            }
+            if b != b'/' {
+                return;
             }
             if self.src[self.pos..].starts_with(b"//") {
-                self.pos += 2;
-                while let Some(&b) = self.src.get(self.pos) {
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.pos += 1;
-                }
+                self.skip_line_comment();
                 continue;
             }
             if self.src[self.pos..].starts_with(b"/*") {
@@ -175,11 +228,11 @@ impl<'a> Scanner<'a> {
                 }
                 if !closed {
                     self.pos = slash;
-                    break;
+                    return;
                 }
                 continue;
             }
-            break;
+            return;
         }
     }
 
@@ -556,9 +609,13 @@ impl<'a> Scanner<'a> {
                 _ => self.identifier_key()?,
             };
             let key = self.cached_key(py, key_text);
-            self.skip_ws();
+            // Compact documents put `:` immediately after the key; only call
+            // the whitespace scanner when a separator is actually present.
             if self.peek() != Some(b':') {
-                return None;
+                self.skip_ws();
+                if self.peek() != Some(b':') {
+                    return None;
+                }
             }
             self.pos += 1;
             self.skip_ws();
@@ -566,11 +623,15 @@ impl<'a> Scanner<'a> {
             // Duplicate keys: last value wins, first position kept — PyDict's
             // set_item has the same observable order as the AST's NodeMap.
             dict.set_item(key.bind(py), val).ok()?;
-            self.skip_ws();
+            if !matches!(self.peek(), Some(b',' | b'}')) {
+                self.skip_ws();
+            }
             match self.peek() {
                 Some(b',') => {
                     self.pos += 1;
-                    self.skip_ws();
+                    if self.peek() != Some(b'}') {
+                        self.skip_ws();
+                    }
                     if self.peek() == Some(b'}') {
                         self.pos += 1;
                         return Some(dict.into_any().unbind());
@@ -598,11 +659,15 @@ impl<'a> Scanner<'a> {
             self.skip_ws();
             let val = self.value(py, depth + 1)?;
             items.push(val);
-            self.skip_ws();
+            if !matches!(self.peek(), Some(b',' | b']')) {
+                self.skip_ws();
+            }
             match self.peek() {
                 Some(b',') => {
                     self.pos += 1;
-                    self.skip_ws();
+                    if self.peek() != Some(b']') {
+                        self.skip_ws();
+                    }
                     if self.peek() == Some(b']') {
                         self.pos += 1;
                         return Some(PyList::new(py, items).ok()?.into_any().unbind());
