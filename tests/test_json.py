@@ -965,7 +965,7 @@ class TestJsonFamilyDuplicateKeys:
                 "\n#[pyfunction]", source.index("pub(crate) fn load_json5(")
             )
         ]
-        assert json5_body.count("json_fast::try_load") == 1
+        assert json5_body.count("json_fast::try_load") == 0
         assert json5_body.count("json5_fast::try_load") == 1
 
 
