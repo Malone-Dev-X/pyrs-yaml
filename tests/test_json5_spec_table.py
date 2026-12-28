@@ -232,6 +232,13 @@ DIRECT_ROUTE_DOCS = [
     ("duplicate key keeps the last value", "{a: 1, a: 2}"),
     ("bom before a dialect document", "\ufeff{a: 1}"),
     ("strict json keeps its own fast path", '{"a": 1}'),
+    ("utf-8 string values", "{server: {name: '配置中心'}, note: '测试数据'}"),
+    ("quoted non-ascii keys", "{'配置': '值', " + DQ + "名前" + DQ + ": " + DQ + "値" + DQ + "}"),
+    ("bare unicode identifier keys", "{" + E_ACUTE + ": 1, 名: 2, 名前: 'x'}"),
+    (
+        "raw C0, LS, PS and NBSP string content",
+        "{a: 'x\ty\x01z', b: 'x" + LS + "y', c: 'x" + NBSP + "z', d: 'x" + PS + "y'}",
+    ),
 ]
 
 # A line continuation is deliberately outside the byte scanner's subset, so

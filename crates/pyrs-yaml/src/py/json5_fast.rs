@@ -1,14 +1,15 @@
 //! Direct JSON5 -> Python-object fast path for `load_json5`.
 //!
 //! The scanner extends the byte-walking shape of [`super::json_fast`] to the
-//! bounded, ASCII configuration subset of JSON5: line/block comments, both
-//! quote styles, ASCII identifier keys, trailing commas, and the JSON5 number
+//! bounded configuration subset of JSON5: line/block comments, both quote
+//! styles, UTF-8 string bodies, ASCII and Unicode identifier keys, `\uXXXX`
+//! escapes (including surrogate pairs), trailing commas, and the JSON5 number
 //! spellings (`.5`, `5.`, `+7`, `0x1f`, `Infinity`, `NaN`).
 //!
 //! Correctness is *only* by whole-document bail: anything the scanner cannot
-//! prove equivalent to the AST route — non-ASCII text, `\u` escapes, surrogate
-//! pairs, line continuations, exotic whitespace (NBSP/Zs/LS/PS/BOM), malformed
-//! tokens, over-deep nesting — returns `None` and the caller runs the existing
+//! prove equivalent to the AST route — line continuations, escaped identifier
+//! keys, exotic whitespace (NBSP/Zs/LS/PS/BOM), malformed tokens, over-deep
+//! nesting — returns `None` and the caller runs the existing
 //! `pyrs_json::from_json5` path. The fast path must never widen or shift
 //! `load_json5`'s grammar; see `docs/dev/perf.md` for the measured case.
 
@@ -142,11 +143,12 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// A JSON5 string, either quote style. Only ASCII bodies are taken: a
-    /// non-ASCII byte bails so the AST route keeps Unicode/surrogate/key
-    /// resolution semantics. Of the escape productions only the unambiguous
-    /// one-byte and `\xHH` forms are handled; `\u`, line continuations and
-    /// unknown escapes bail.
+    /// A JSON5 string, either quote style. Raw UTF-8 bytes are legal content
+    /// (including C0 bytes other than LF/CR, LS, PS and NBSP) and are copied
+    /// verbatim into the same `PyString` the AST produces; only a line
+    /// terminator bails. Of the escape productions only the unambiguous
+    /// one-byte, `\xHH` and `\uXXXX` forms are handled; line continuations
+    /// and unknown escapes bail.
     fn string(&mut self, py: Python<'a>, quote: u8) -> Bail<PyObject> {
         debug_assert!(matches!(self.peek(), Some(b'"') | Some(b'\'')));
         self.pos += 1; // opening quote
@@ -159,7 +161,7 @@ impl<'a> Scanner<'a> {
             if b == quote {
                 break;
             }
-            if b >= 0x80 || b == b'\n' || b == b'\r' {
+            if b == b'\n' || b == b'\r' {
                 return None;
             }
             if b == b'\\' {
@@ -350,20 +352,46 @@ impl<'a> Scanner<'a> {
         Some(n.into_pyobject(py).ok()?.into_any().unbind())
     }
 
-    /// An ASCII ES5-ish identifier key: `[A-Za-z_$][A-Za-z0-9_$]*`. Escaped,
-    /// Unicode and keyword-shaped keys stay on the AST route.
+    /// A JSON5 identifier key: ASCII `[A-Za-z_$][A-Za-z0-9_$]*` plus Unicode
+    /// `ID_Start` / `ID_Continue` via the same `unicode-ident` tables the AST
+    /// parser uses. Escaped keys stay on the AST route; the source bytes are
+    /// sliced verbatim, so a Unicode key is the original `str`.
     fn identifier_key(&mut self, py: Python<'a>) -> Bail<PyObject> {
         let first = self.peek()?;
-        if !matches!(first, b'a'..=b'z' | b'A'..=b'Z' | b'_' | b'$') {
+        let start = self.pos;
+        if matches!(first, b'a'..=b'z' | b'A'..=b'Z' | b'_' | b'$') {
+            self.pos += 1;
+            while matches!(
+                self.peek(),
+                Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$')
+            ) {
+                self.pos += 1;
+            }
+            // Pure ASCII keys pay no char decoding and no Unicode table lookup.
+            if self.peek().is_none_or(|b| b < 0x80) {
+                let s = self.text.get(start..self.pos)?;
+                return Some(PyString::new(py, s).into_any().unbind());
+            }
+        } else if first >= 0x80 {
+            let ch = self.text[self.pos..].chars().next()?;
+            if !unicode_ident::is_xid_start(ch) {
+                return None;
+            }
+            self.pos += ch.len_utf8();
+        } else {
             return None;
         }
-        let start = self.pos;
-        self.pos += 1;
-        while matches!(
-            self.peek(),
-            Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$')
-        ) {
-            self.pos += 1;
+        // Only a key carrying non-ASCII code points reaches this loop.
+        while let Some(ch) = self.text[self.pos..].chars().next() {
+            let ok = if ch.is_ascii() {
+                matches!(ch, 'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '$')
+            } else {
+                unicode_ident::is_xid_continue(ch)
+            };
+            if !ok {
+                break;
+            }
+            self.pos += ch.len_utf8();
         }
         let s = self.text.get(start..self.pos)?;
         Some(PyString::new(py, s).into_any().unbind())
