@@ -16993,6 +16993,10 @@ repeated member-name `PyString`s on documents >= 1024 bytes. A `std::HashMap` + 
 measured and rejected (~320 µs on `medium_120` in the `dev` build); the bounded linear table took
 `medium_120` from 31.357 to 20.158 µs in the release build (−35.7 %), with `same_object=True`.
 
+The SSE2 block's `(file, function, ordinal)` anchor and SAFETY rationale were registered in
+`.ci/memory-boundary.json` so `check_memory_boundary.py` and `test_memory_boundary.py` stay green:
+`pos + 16 <= bytes.len()` guards every load and the stop set is ASCII-only.
+
 `scripts/bench_json5_direct.py` fixes the five fixtures and the `scripts/bench_snapshot.py` protocol
 (nine batches, 0.1 s target, fastest batch); all quoted ratios are same-session comparisons, not
 absolute clocks. The composite IR guard `json5_route_is_fast && !json_route_is_fast` on

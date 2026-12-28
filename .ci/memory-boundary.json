@@ -115,6 +115,15 @@
    "primitive": "mmap",
    "safety": "Read-only memmap2::Mmap of a regular non-empty file, validated as UTF-8 by FileText::as_str. Unsound only if the file is truncated or shrinks while mapped (SIGBUS); opt-in `mmap` feature, off by default in shipped wheels.",
    "covered_by": "crates/pyrs-yaml-core/src/file.rs cfg(feature = \"mmap\") tests; ci.yml opt-in mmap job"
+  },
+  {
+   "id": "sse2-loadu:pyrs-yaml/json5_fast.rs:body_stop_sse2#1",
+   "file": "crates/pyrs-yaml/src/py/json5_fast.rs",
+   "function": "body_stop_sse2",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; every load is guarded by pos + 16 <= bytes.len() and the stop set contains only ASCII bytes, so UTF-8 boundaries are never crossed and the scalar tail resumes on an exact boundary.",
+   "covered_by": "tests/test_json5_spec_table.py::test_json5_direct_route_matches_the_ast_settlement (long UTF-8 body with escapes); fuzz/fuzz_targets/parse_json.rs"
   }
  ],
  "invariants": [
