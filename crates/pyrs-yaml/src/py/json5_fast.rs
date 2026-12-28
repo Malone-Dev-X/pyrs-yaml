@@ -126,35 +126,41 @@ impl<'a> Scanner<'a> {
             b'[' => self.array(py, depth),
             b'"' => self.string(py, b'"'),
             b'\'' => self.string(py, b'\''),
-            b't' => self.lit(
-                b"true",
-                PyBool::new(py, true).to_owned().into_any().unbind(),
-            ),
-            b'f' => self.lit(
-                b"false",
-                PyBool::new(py, false).to_owned().into_any().unbind(),
-            ),
-            b'n' => self.lit(b"null", PyNone::get(py).to_owned().into_any().unbind()),
-            b'I' => self.lit(
-                b"Infinity",
+            b't' => self.lit(py, b"true", |py| {
+                PyBool::new(py, true).to_owned().into_any().unbind()
+            }),
+            b'f' => self.lit(py, b"false", |py| {
+                PyBool::new(py, false).to_owned().into_any().unbind()
+            }),
+            b'n' => self.lit(py, b"null", |py| {
+                PyNone::get(py).to_owned().into_any().unbind()
+            }),
+            b'I' => self.lit(py, b"Infinity", |py| {
                 PyFloat::new(py, f64::INFINITY)
                     .to_owned()
                     .into_any()
-                    .unbind(),
-            ),
-            b'N' => self.lit(
-                b"NaN",
-                PyFloat::new(py, f64::NAN).to_owned().into_any().unbind(),
-            ),
+                    .unbind()
+            }),
+            b'N' => self.lit(py, b"NaN", |py| {
+                PyFloat::new(py, f64::NAN).to_owned().into_any().unbind()
+            }),
             b'+' | b'-' | b'.' | b'0'..=b'9' => self.number(py),
             _ => None,
         }
     }
 
-    fn lit(&mut self, word: &[u8], out: PyObject) -> Bail<PyObject> {
+    /// Construct the Python object only after the word matches: a bare `t`, `n`
+    /// etc. in a malformed document must not allocate a float or bool.
+    #[inline]
+    fn lit(
+        &mut self,
+        py: Python<'a>,
+        word: &[u8],
+        make: impl FnOnce(Python<'a>) -> PyObject,
+    ) -> Bail<PyObject> {
         if self.src[self.pos..].starts_with(word) {
             self.pos += word.len();
-            Some(out)
+            Some(make(py))
         } else {
             None
         }
