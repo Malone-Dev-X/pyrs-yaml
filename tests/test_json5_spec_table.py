@@ -164,6 +164,37 @@ def test_a_surrogate_pair_is_one_character_here_and_two_utf16_units_in_the_pure_
     assert json5.loads(doc) == {"a": chr(0xD83D) + chr(0xDE00)}
     if pyjson5 is not None:
         assert pyjson5.loads(doc) == {"a": "\U0001f600"}
+    # The direct route must produce the same value as the AST settlement on the
+    # same document, so the pair is truly decoded by the byte scanner.
+    fallback = pyrs_yaml.load_json5(forced_fallback_document(doc))
+    assert fallback.pop("__guard__") == "A"
+    assert repr(pyrs_yaml.load_json5(doc)) == repr(fallback)
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        '{a: "' + UESC + 'D800"}',
+        '{a: "' + UESC + 'DC00"}',
+        '{a: "' + UESC + "D83D" + UESC + '0041"}',
+        '{a: "' + UESC + 'D83D"}',
+        '{a: "' + UESC + '00"}',
+        '{a: "' + UESC + '{41}"}',
+        "{" + UESC + "D800: 1}",
+        "{" + BS + "x41: 1}",
+    ],
+)
+def test_malformed_unicode_escapes_bail_whole_document_to_the_ast_error(doc):
+    """A bad `\\u` escape must bail the whole document, never be partially accepted.
+
+    Pure `json5` keeps lone UTF-16 surrogates in strings; pyrs and `pyjson5`
+    both reject them as non-scalar values, so `pyjson5` is the oracle here.
+    """
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5(doc)
+    if pyjson5 is not None:
+        with pytest.raises(pyjson5.Json5Exception):
+            pyjson5.loads(doc)
 
 
 def test_a_lone_surrogate_is_not_an_identifier_start_and_only_the_pure_python_reference_accepts_it():
@@ -232,15 +263,32 @@ DIRECT_ROUTE_DOCS = [
     ("duplicate key keeps the last value", "{a: 1, a: 2}"),
     ("bom before a dialect document", "\ufeff{a: 1}"),
     ("strict json keeps its own fast path", '{"a": 1}'),
+    ("utf-8 string values", "{server: {name: '配置中心'}, note: '测试数据'}"),
+    ("quoted non-ascii keys", "{'配置': '值', " + DQ + "名前" + DQ + ": " + DQ + "値" + DQ + "}"),
+    ("bare unicode identifier keys", "{" + E_ACUTE + ": 1, 名: 2, 名前: 'x'}"),
+    (
+        "raw C0, LS, PS and NBSP string content",
+        "{a: 'x\ty\x01z', b: 'x" + LS + "y', c: 'x" + NBSP + "z', d: 'x" + PS + "y'}",
+    ),
+    ("four-digit unicode escape", '{a: "' + UESC + '00e9"}'),
+    ("surrogate pair escape", '{a: "' + UESC + "D83D" + UESC + 'DE00"}'),
+    ("unicode escape after utf-8 content", "{a: '中文" + UESC + "0041'}"),
+    ("long utf-8 body with escapes", "{a: '" + "中文数据" * 16 + UESC + "0041" + "', b: 'x'}"),
 ]
 
-# An escaped character is outside the byte scanner's subset, so adding this
-# member to a document forces the whole document down the real AST fallback:
-# `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the JSON5 schema.
+# A line continuation is deliberately outside the byte scanner's subset, so
+# adding this member to a document forces the whole document down the real AST
+# fallback: `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the
+# JSON5 schema. `\\` + LF is swallowed by the AST's `line_continuation`, so the
+# decoded value is still `"A"`; the byte scanner rejects `\` followed by LF
+# because it is not one of its allowed escapes and bails on the whole document.
+# An earlier guard used `\\u0041`, but once the direct route supports `\\u`
+# escapes that trigger stopped forcing the fallback and silently turned the
+# equivalence oracle into direct-vs-direct.
 # Emitting YAML with `from_json5` and re-reading it is NOT that route: a signed
 # hex int becomes the string `-0x1F` on the way out, and a deeply nested tree
 # hits the YAML reader's recursion limit before it ever reaches the same depth.
-GUARD_MEMBER = ', __guard__: "' + UESC + '0041"'
+GUARD_MEMBER = ', __guard__: "' + BS + "\n" + 'A"'
 
 
 def forced_fallback_document(doc):
@@ -288,12 +336,12 @@ def assert_nested_lists_equal(left, right, depth):
 def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
     """The scanner and the AST must share the 1000-container limit exactly.
 
-    The paired document spells the innermost scalar as `\\u0041`, which decodes
-    to the same `A` but forces the AST route, so both columns below are measured
-    through `load_json5` with the same depth and the same end value.
+    The paired document spells the innermost scalar as `\\` + LF + `A`, which
+    decodes to the same `A` but forces the AST route, so both columns below are
+    measured through `load_json5` with the same depth and the same end value.
     """
     direct_doc = "[" * depth + '"A"' + "]" * depth
-    fallback_doc = "[" * depth + '"' + UESC + '0041"' + "]" * depth
+    fallback_doc = "[" * depth + '"' + BS + "\n" + 'A"' + "]" * depth
     if accepted:
         assert_nested_lists_equal(pyrs_yaml.load_json5(direct_doc), pyrs_yaml.load_json5(fallback_doc), depth)
     else:

@@ -16969,3 +16969,37 @@ even under `BEHIND`. QA Round 1 also falsified a split-snapshot hole: `mergeable
 or `true` alongside a settled `mergeStateStatus` of `CONFLICTING` skipped the mergeability branch
 entirely, so `decide()` now refuses a measured `CONFLICTING` status before consulting `mergeable`.
 No workflow permission, branch protection or exit-code convention changed.
+
+### (pt) Widening the JSON5 direct reader without losing the equivalence oracle (2026-12-11)
+
+The JSON5 byte scanner's whole-document bail is the only correctness mechanism behind `load_json5`,
+so growing its subset moves the test's forced-fallback lever too. `tests/test_json5_spec_table.py`
+used `\\u0041` as `GUARD_MEMBER` and as the depth-boundary fallback scalar; once `\uXXXX` escapes
+became direct, that trigger stopped forcing the AST and the equivalence oracle silently degraded to
+direct-vs-direct. Both were migrated ahead of the subset change to a line continuation (`\` + LF +
+`A`): the AST's `line_continuation` swallows the pair and still decodes `"A"`, while the byte
+scanner rejects `\` followed by LF and bails on the whole document. The
+`fallback.pop("__guard__") == "A"` assertion and the 999/1000/1001 depth boundary stay intact.
+
+T02 added UTF-8 string bodies (raw C0 except LF/CR, LS, PS, NBSP and multi-byte UTF-8 are legal
+JSON5 content) and Unicode identifier keys via `unicode-ident`'s `ID_Start` / `ID_Continue`, the
+same tables `crates/pyrs-json/src/parser.rs::identifier_key` uses; pure ASCII keys keep their
+branch-free fast path. T03 mirrored `parser.rs::hex4` and `unicode_escape` on byte slices so
+`\uXXXX` and surrogate pairs decode without UTF-8 boundary panics, while isolated surrogates,
+truncated/non-hex escapes, escaped identifier keys and line continuations still bail whole-document
+to the same `YamlParseError`. T04 made literal `PyObject` construction lazy, guarded `skip_ws`
+comment checks on a single `peek()`, added SSE2 16-byte string scanning for long bodies, and cached
+repeated member-name `PyString`s on documents >= 1024 bytes. A `std::HashMap` + SipHash cache was
+measured and rejected (~320 µs on `medium_120` in the `dev` build); the bounded linear table took
+`medium_120` from 31.357 to 20.158 µs in the release build (−35.7 %), with `same_object=True`.
+
+The SSE2 block's `(file, function, ordinal)` anchor and SAFETY rationale were registered in
+`.ci/memory-boundary.json` so `check_memory_boundary.py` and `test_memory_boundary.py` stay green:
+`pos + 16 <= bytes.len()` guards every load and the stop set is ASCII-only.
+
+`scripts/bench_json5_direct.py` fixes the five fixtures and the `scripts/bench_snapshot.py` protocol
+(nine batches, 0.1 s target, fastest batch); all quoted ratios are same-session comparisons, not
+absolute clocks. The composite IR guard `json5_route_is_fast && !json_route_is_fast` on
+`load_json5_medium` stays satisfied by the widened route; no `.ci/ir-baseline.json` or
+`.ci/perf-snapshot.json` was refreshed, and a `FLOOR_STALE` finding (>5% drop) belongs to a
+separate callgrind adjudication on WSL rather than this wall-clock table.

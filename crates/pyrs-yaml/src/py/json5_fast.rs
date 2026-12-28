@@ -1,16 +1,19 @@
 //! Direct JSON5 -> Python-object fast path for `load_json5`.
 //!
 //! The scanner extends the byte-walking shape of [`super::json_fast`] to the
-//! bounded, ASCII configuration subset of JSON5: line/block comments, both
-//! quote styles, ASCII identifier keys, trailing commas, and the JSON5 number
+//! bounded configuration subset of JSON5: line/block comments, both quote
+//! styles, UTF-8 string bodies, ASCII and Unicode identifier keys, `\uXXXX`
+//! escapes (including surrogate pairs), trailing commas, and the JSON5 number
 //! spellings (`.5`, `5.`, `+7`, `0x1f`, `Infinity`, `NaN`).
 //!
 //! Correctness is *only* by whole-document bail: anything the scanner cannot
-//! prove equivalent to the AST route — non-ASCII text, `\u` escapes, surrogate
-//! pairs, line continuations, exotic whitespace (NBSP/Zs/LS/PS/BOM), malformed
-//! tokens, over-deep nesting — returns `None` and the caller runs the existing
+//! prove equivalent to the AST route — line continuations, escaped identifier
+//! keys, exotic whitespace (NBSP/Zs/LS/PS/BOM), malformed tokens, over-deep
+//! nesting — returns `None` and the caller runs the existing
 //! `pyrs_json::from_json5` path. The fast path must never widen or shift
 //! `load_json5`'s grammar; see `docs/dev/perf.md` for the measured case.
+
+use std::borrow::Cow;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyList, PyNone, PyString};
@@ -23,13 +26,71 @@ type PyObject = Py<PyAny>;
 /// general path (which raises the identical depth error).
 const MAX_DEPTH: usize = 1000;
 
+/// Repeated member names on large documents reuse one immutable `PyString`.
+/// A small linear table beats a hashed map here: configuration documents have
+/// only a handful of distinct keys, and comparing `&str` avoids SipHash and a
+/// `String` clone on every hit. Small documents never allocate it.
+const KEY_CACHE_MIN_LEN: usize = 1024;
+const KEY_CACHE_MAX_KEY_LEN: usize = 32;
+const KEY_CACHE_MAX_ENTRIES: usize = 32;
+
 struct Scanner<'a> {
     src: &'a [u8],
     text: &'a str,
     pos: usize,
+    keys: Vec<(String, PyObject)>,
 }
 
 type Bail<T> = Option<T>;
+
+/// Four ASCII hex digits at `at`, read from the byte slice so a malformed
+/// escape followed by a multi-byte character never lands on a UTF-8 boundary.
+#[inline]
+fn hex4(bytes: &[u8], at: usize) -> Option<u32> {
+    let mut value = 0_u32;
+    for &b in bytes.get(at..at + 4)? {
+        let digit = match b {
+            b'0'..=b'9' => u32::from(b - b'0'),
+            b'a'..=b'f' => u32::from(b - b'a') + 10,
+            b'A'..=b'F' => u32::from(b - b'A') + 10,
+            _ => return None,
+        };
+        value = (value << 4) | digit;
+    }
+    Some(value)
+}
+
+/// Advance across a long JSON5 string body sixteen bytes at a time, stopping
+/// on the opening quote, a backslash, LF or CR. UTF-8 continuation bytes are
+/// never equal to those ASCII stop bytes, so a vector scan cannot leave the
+/// string body and the scalar fallback resumes on an exact UTF-8 boundary.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+fn body_stop_sse2(bytes: &[u8], mut pos: usize, quote: u8) -> usize {
+    use core::arch::x86_64::*;
+    let len = bytes.len();
+    // SAFETY: SSE2 is in the x86_64 baseline, and every load is guarded by
+    // `pos + 16 <= len`, so the 16-byte vector lies entirely inside `bytes`.
+    unsafe {
+        let q = _mm_set1_epi8(quote as i8);
+        let slash = _mm_set1_epi8(b'\\' as i8);
+        let lf = _mm_set1_epi8(b'\n' as i8);
+        let cr = _mm_set1_epi8(b'\r' as i8);
+        while pos + 16 <= len {
+            let v = _mm_loadu_si128(bytes.as_ptr().add(pos) as *const __m128i);
+            let m = _mm_or_si128(
+                _mm_or_si128(_mm_cmpeq_epi8(v, q), _mm_cmpeq_epi8(v, slash)),
+                _mm_or_si128(_mm_cmpeq_epi8(v, lf), _mm_cmpeq_epi8(v, cr)),
+            );
+            let mask = _mm_movemask_epi8(m) as u32;
+            if mask != 0 {
+                return pos + mask.trailing_zeros() as usize;
+            }
+            pos += 16;
+        }
+    }
+    pos
+}
 
 impl<'a> Scanner<'a> {
     fn new(s: &'a str) -> Self {
@@ -37,6 +98,34 @@ impl<'a> Scanner<'a> {
             src: s.as_bytes(),
             text: s,
             pos: 0,
+            keys: Vec::new(),
+        }
+    }
+
+    /// Reuse an existing immutable `PyString` for a repeated member name.
+    /// The table is dropped before `try_load` returns while the GIL is held,
+    /// so every cached reference is released on the thread that created it.
+    #[inline]
+    fn cached_key(&mut self, py: Python<'a>, key: Cow<'a, str>) -> PyObject {
+        if self.src.len() >= KEY_CACHE_MIN_LEN
+            && let Cow::Borrowed(s) = key
+            && s.len() <= KEY_CACHE_MAX_KEY_LEN
+        {
+            for (cached, obj) in &self.keys {
+                if cached == s {
+                    return obj.clone_ref(py);
+                }
+            }
+            if self.keys.len() < KEY_CACHE_MAX_ENTRIES {
+                let obj = PyString::new(py, s).into_any().unbind();
+                self.keys.push((s.to_owned(), obj.clone_ref(py)));
+                return obj;
+            }
+            return PyString::new(py, s).into_any().unbind();
+        }
+        match key {
+            Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+            Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
         }
     }
 
@@ -56,6 +145,11 @@ impl<'a> Scanner<'a> {
                 } else {
                     break;
                 }
+            }
+            // Only `/` can open a comment; skip the two `starts_with` checks
+            // on ordinary bytes (mirrors `parser.rs::at_separation`).
+            if self.peek() != Some(b'/') {
+                break;
             }
             if self.src[self.pos..].starts_with(b"//") {
                 self.pos += 2;
@@ -106,60 +200,78 @@ impl<'a> Scanner<'a> {
         match self.peek()? {
             b'{' => self.object(py, depth),
             b'[' => self.array(py, depth),
-            b'"' => self.string(py, b'"'),
-            b'\'' => self.string(py, b'\''),
-            b't' => self.lit(
-                b"true",
-                PyBool::new(py, true).to_owned().into_any().unbind(),
-            ),
-            b'f' => self.lit(
-                b"false",
-                PyBool::new(py, false).to_owned().into_any().unbind(),
-            ),
-            b'n' => self.lit(b"null", PyNone::get(py).to_owned().into_any().unbind()),
-            b'I' => self.lit(
-                b"Infinity",
+            b'"' => self.string(b'"').map(|s| match s {
+                Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+                Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
+            }),
+            b'\'' => self.string(b'\'').map(|s| match s {
+                Cow::Borrowed(s) => PyString::new(py, s).into_any().unbind(),
+                Cow::Owned(s) => PyString::new(py, &s).into_any().unbind(),
+            }),
+            b't' => self.lit(py, b"true", |py| {
+                PyBool::new(py, true).to_owned().into_any().unbind()
+            }),
+            b'f' => self.lit(py, b"false", |py| {
+                PyBool::new(py, false).to_owned().into_any().unbind()
+            }),
+            b'n' => self.lit(py, b"null", |py| {
+                PyNone::get(py).to_owned().into_any().unbind()
+            }),
+            b'I' => self.lit(py, b"Infinity", |py| {
                 PyFloat::new(py, f64::INFINITY)
                     .to_owned()
                     .into_any()
-                    .unbind(),
-            ),
-            b'N' => self.lit(
-                b"NaN",
-                PyFloat::new(py, f64::NAN).to_owned().into_any().unbind(),
-            ),
+                    .unbind()
+            }),
+            b'N' => self.lit(py, b"NaN", |py| {
+                PyFloat::new(py, f64::NAN).to_owned().into_any().unbind()
+            }),
             b'+' | b'-' | b'.' | b'0'..=b'9' => self.number(py),
             _ => None,
         }
     }
 
-    fn lit(&mut self, word: &[u8], out: PyObject) -> Bail<PyObject> {
+    /// Construct the Python object only after the word matches: a bare `t`, `n`
+    /// etc. in a malformed document must not allocate a float or bool.
+    #[inline]
+    fn lit(
+        &mut self,
+        py: Python<'a>,
+        word: &[u8],
+        make: impl FnOnce(Python<'a>) -> PyObject,
+    ) -> Bail<PyObject> {
         if self.src[self.pos..].starts_with(word) {
             self.pos += word.len();
-            Some(out)
+            Some(make(py))
         } else {
             None
         }
     }
 
-    /// A JSON5 string, either quote style. Only ASCII bodies are taken: a
-    /// non-ASCII byte bails so the AST route keeps Unicode/surrogate/key
-    /// resolution semantics. Of the escape productions only the unambiguous
-    /// one-byte and `\xHH` forms are handled; `\u`, line continuations and
-    /// unknown escapes bail.
-    fn string(&mut self, py: Python<'a>, quote: u8) -> Bail<PyObject> {
+    /// A JSON5 string, either quote style. Raw UTF-8 bytes are legal content
+    /// (including C0 bytes other than LF/CR, LS, PS and NBSP) and are copied
+    /// verbatim into the same `PyString` the AST produces; only a line
+    /// terminator bails. Of the escape productions only the unambiguous
+    /// one-byte, `\xHH` and `\uXXXX` forms are handled; line continuations
+    /// and unknown escapes bail.
+    fn string(&mut self, quote: u8) -> Bail<Cow<'a, str>> {
         debug_assert!(matches!(self.peek(), Some(b'"') | Some(b'\'')));
         self.pos += 1; // opening quote
         let start = self.pos;
         let bytes = self.src;
         let mut i = self.pos;
+        // Only long bodies pay the vector setup; short strings stay scalar.
+        #[cfg(target_arch = "x86_64")]
+        if bytes.len() - i >= 32 {
+            i = body_stop_sse2(bytes, i, quote);
+        }
         let mut first_escape: Option<usize> = None;
         loop {
             let b = *bytes.get(i)?;
             if b == quote {
                 break;
             }
-            if b >= 0x80 || b == b'\n' || b == b'\r' {
+            if b == b'\n' || b == b'\r' {
                 return None;
             }
             if b == b'\\' {
@@ -183,6 +295,25 @@ impl<'a> Scanner<'a> {
                     )
                 {
                     i += 4;
+                } else if kind == b'u' {
+                    // Mirror `parser.rs::unicode_escape`: a high surrogate must
+                    // be followed immediately by a `\uDC00..=\uDFFF` pair. Any
+                    // isolated surrogate or malformed digit bails the whole doc.
+                    let code = hex4(bytes, i + 2)?;
+                    match code {
+                        0xD800..=0xDBFF => {
+                            if bytes.get(i + 6) != Some(&b'\\') || bytes.get(i + 7) != Some(&b'u') {
+                                return None;
+                            }
+                            let low = hex4(bytes, i + 8)?;
+                            if !(0xDC00..=0xDFFF).contains(&low) {
+                                return None;
+                            }
+                            i += 12;
+                        }
+                        0xDC00..=0xDFFF => return None,
+                        _ => i += 6,
+                    }
                 } else {
                     return None;
                 }
@@ -194,7 +325,7 @@ impl<'a> Scanner<'a> {
         let Some(esc) = first_escape else {
             let s = self.text.get(start..end)?;
             self.pos = end + 1; // consume closing quote
-            return Some(PyString::new(py, s).into_any().unbind());
+            return Some(Cow::Borrowed(s));
         };
         let mut buf = String::with_capacity(end - start);
         buf.push_str(self.text.get(start..esc)?);
@@ -202,27 +333,41 @@ impl<'a> Scanner<'a> {
         while j < end {
             if bytes.get(j) == Some(&b'\\') {
                 let kind = *bytes.get(j + 1)?;
-                let c = match kind {
-                    b'"' => '"',
-                    b'\'' => '\'',
-                    b'/' => '/',
-                    b'\\' => '\\',
-                    b'b' => '\u{8}',
-                    b'f' => '\u{c}',
-                    b'n' => '\n',
-                    b'r' => '\r',
-                    b't' => '\t',
-                    b'v' => '\u{b}',
-                    b'0' => '\0',
+                let (c, step) = match kind {
+                    b'"' => ('"', 2),
+                    b'\'' => ('\'', 2),
+                    b'/' => ('/', 2),
+                    b'\\' => ('\\', 2),
+                    b'b' => ('\u{8}', 2),
+                    b'f' => ('\u{c}', 2),
+                    b'n' => ('\n', 2),
+                    b'r' => ('\r', 2),
+                    b't' => ('\t', 2),
+                    b'v' => ('\u{b}', 2),
+                    b'0' => ('\0', 2),
                     b'x' => {
                         let hi = (*bytes.get(j + 2)? as char).to_digit(16)?;
                         let lo = (*bytes.get(j + 3)? as char).to_digit(16)?;
-                        char::from_u32(hi * 16 + lo)?
+                        (char::from_u32(hi * 16 + lo)?, 4)
+                    }
+                    b'u' => {
+                        let code = hex4(bytes, j + 2)?;
+                        match code {
+                            0xD800..=0xDBFF => {
+                                debug_assert_eq!(bytes.get(j + 6), Some(&b'\\'));
+                                debug_assert_eq!(bytes.get(j + 7), Some(&b'u'));
+                                let low = hex4(bytes, j + 8)?;
+                                let combined = 0x1_0000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                (char::from_u32(combined)?, 12)
+                            }
+                            0xDC00..=0xDFFF => return None,
+                            other => (char::from_u32(other)?, 6),
+                        }
                     }
                     _ => return None,
                 };
                 buf.push(c);
-                j += if kind == b'x' { 4 } else { 2 };
+                j += step;
             } else {
                 let run = j;
                 while j < end && bytes[j] != b'\\' {
@@ -232,7 +377,7 @@ impl<'a> Scanner<'a> {
             }
         }
         self.pos = end + 1; // consume closing quote
-        Some(PyString::new(py, &buf).into_any().unbind())
+        Some(Cow::Owned(buf))
     }
 
     /// A JSON5 number literal. Accepted spellings are the ones the repository's
@@ -350,23 +495,49 @@ impl<'a> Scanner<'a> {
         Some(n.into_pyobject(py).ok()?.into_any().unbind())
     }
 
-    /// An ASCII ES5-ish identifier key: `[A-Za-z_$][A-Za-z0-9_$]*`. Escaped,
-    /// Unicode and keyword-shaped keys stay on the AST route.
-    fn identifier_key(&mut self, py: Python<'a>) -> Bail<PyObject> {
+    /// A JSON5 identifier key: ASCII `[A-Za-z_$][A-Za-z0-9_$]*` plus Unicode
+    /// `ID_Start` / `ID_Continue` via the same `unicode-ident` tables the AST
+    /// parser uses. Escaped keys stay on the AST route; the source bytes are
+    /// sliced verbatim, so a Unicode key is the original `str`.
+    fn identifier_key(&mut self) -> Bail<Cow<'a, str>> {
         let first = self.peek()?;
-        if !matches!(first, b'a'..=b'z' | b'A'..=b'Z' | b'_' | b'$') {
+        let start = self.pos;
+        if matches!(first, b'a'..=b'z' | b'A'..=b'Z' | b'_' | b'$') {
+            self.pos += 1;
+            while matches!(
+                self.peek(),
+                Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$')
+            ) {
+                self.pos += 1;
+            }
+            // Pure ASCII keys pay no char decoding and no Unicode table lookup.
+            if self.peek().is_none_or(|b| b < 0x80) {
+                let s = self.text.get(start..self.pos)?;
+                return Some(Cow::Borrowed(s));
+            }
+        } else if first >= 0x80 {
+            let ch = self.text[self.pos..].chars().next()?;
+            if !unicode_ident::is_xid_start(ch) {
+                return None;
+            }
+            self.pos += ch.len_utf8();
+        } else {
             return None;
         }
-        let start = self.pos;
-        self.pos += 1;
-        while matches!(
-            self.peek(),
-            Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$')
-        ) {
-            self.pos += 1;
+        // Only a key carrying non-ASCII code points reaches this loop.
+        while let Some(ch) = self.text[self.pos..].chars().next() {
+            let ok = if ch.is_ascii() {
+                matches!(ch, 'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '$')
+            } else {
+                unicode_ident::is_xid_continue(ch)
+            };
+            if !ok {
+                break;
+            }
+            self.pos += ch.len_utf8();
         }
         let s = self.text.get(start..self.pos)?;
-        Some(PyString::new(py, s).into_any().unbind())
+        Some(Cow::Borrowed(s))
     }
 
     fn object(&mut self, py: Python<'a>, depth: usize) -> Bail<PyObject> {
@@ -379,11 +550,12 @@ impl<'a> Scanner<'a> {
         }
         loop {
             self.skip_ws();
-            let key = match self.peek()? {
-                b'"' => self.string(py, b'"')?,
-                b'\'' => self.string(py, b'\'')?,
-                _ => self.identifier_key(py)?,
+            let key_text = match self.peek()? {
+                b'"' => self.string(b'"')?,
+                b'\'' => self.string(b'\'')?,
+                _ => self.identifier_key()?,
             };
+            let key = self.cached_key(py, key_text);
             self.skip_ws();
             if self.peek() != Some(b':') {
                 return None;

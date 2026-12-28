@@ -881,6 +881,7 @@ dependencies = [
  "pyrs-toml",
  "pyrs-xml",
  "pyrs-yaml-core",
+ "unicode-ident",
 ]
 
 [[package]]

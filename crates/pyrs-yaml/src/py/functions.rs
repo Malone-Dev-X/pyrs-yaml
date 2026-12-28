@@ -910,18 +910,21 @@ pub(crate) fn load_json5(
         engine_policy,
         JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
     );
-    // The fast path accepts only the canonical strict-JSON subset, which is a
-    // legal JSON5 document with the same resolved value, so routing through it
-    // cannot widen or shift the grammar: single-quoted strings, unquoted keys,
+    // The strict-JSON fast path accepts only the canonical strict-JSON subset,
+    // which is a legal JSON5 document with the same resolved value, so routing
+    // through it cannot widen or shift the grammar: single-quoted strings, unquoted keys,
     // `.5`, `0x…`, `+1`, `Infinity`/`NaN`, comments and trailing commas are all
     // outside what it accepts, and it bails on the whole document — never
     // partway — leaving the path below to resolve them.
     if fast_eligible && let Some(value) = crate::py::json_fast::try_load(py, json_str) {
         return Ok(value);
     }
-    // The JSON5 byte scanner accepts only the bounded ASCII subset it can
-    // resolve exactly like the AST settlement below; any other form bails on
-    // the whole document, so the grammar and its errors stay unchanged.
+    // The JSON5 byte scanner accepts the subset it can resolve exactly like
+    // the AST settlement below — UTF-8 string bodies, Unicode identifier keys,
+    // and `\uXXXX` escapes (including surrogate pairs) — and bails on the whole
+    // document for anything else (line continuations, escaped identifier keys,
+    // exotic whitespace, malformed tokens, over-deep nesting), so the grammar
+    // and its errors stay unchanged.
     if fast_eligible && let Some(value) = crate::py::json5_fast::try_load(py, json_str) {
         return Ok(value);
     }
