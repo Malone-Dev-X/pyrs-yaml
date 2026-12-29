@@ -1,10 +1,5 @@
 {
   "exemptions": [
-    "crates/pyrs-json/src/documents.rs",
-    "crates/pyrs-json/src/parser.rs",
-    "crates/pyrs-json/src/writer.rs",
-    "crates/pyrs-toml/src/parser.rs",
-    "crates/pyrs-toml/src/writer.rs",
     "crates/pyrs-xml/src/error.rs",
     "crates/pyrs-xml/src/mapping.rs",
     "crates/pyrs-xml/src/model.rs",
