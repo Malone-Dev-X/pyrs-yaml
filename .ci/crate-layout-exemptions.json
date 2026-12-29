@@ -1,10 +1,3 @@
 {
-  "exemptions": [
-    "crates/pyrs-yaml-core/src/file.rs",
-    "crates/pyrs-yaml-core/src/i18n.rs",
-    "crates/pyrs-yaml-core/src/pbt.rs",
-    "crates/pyrs-yaml-core/src/serializer.rs",
-    "crates/pyrs-yaml-core/src/splice.rs",
-    "crates/pyrs-yaml-core/src/tagged.rs"
-  ]
+  "exemptions": []
 }
