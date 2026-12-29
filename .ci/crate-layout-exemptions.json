@@ -1,12 +1,5 @@
 {
   "exemptions": [
-    "crates/pyrs-yaml-cli/src/compat.rs",
-    "crates/pyrs-yaml-cli/src/json.rs",
-    "crates/pyrs-yaml-cli/src/lib.rs",
-    "crates/pyrs-yaml-cli/src/multidoc.rs",
-    "crates/pyrs-yaml-cli/src/paths.rs",
-    "crates/pyrs-yaml-cli/src/suggest.rs",
-    "crates/pyrs-yaml-cli/src/verbs.rs",
     "crates/pyrs-yaml-core/src/editing/dirty.rs",
     "crates/pyrs-yaml-core/src/editing/metadata.rs",
     "crates/pyrs-yaml-core/src/editing/navigate.rs",
