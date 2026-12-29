@@ -18,7 +18,16 @@ ruamel-yaml>=0.18.16
 # v0.18.2 tag found out the only file the wheel legs install did not name them, so five legs reddened at
 # collection before any wheel uploaded. scripts/check_wheel_requirements.py guards the pairing.
 tomlkit>=0.12
-json5>=0.17.3
+# The JSON5 spec table and cross-library suite judge this engine against the pure-Python `json5`
+# reader live at test time and import it at module scope. v0.20.5's publish run 52434567939
+# resolved the freshly uploaded 0.18.0 (2026-12-28T20:57:16Z, after the PR matrix and the tag)
+# because this line had no upper bound while uv.lock pinned 0.17.3. Five wheel legs failed four
+# reference-authority cases: `{\u0031: 1}` and `{\u002E: 1}` now raise
+# `ValueError: <string>:1 Unexpected ":" at column 8`, and `{"a": "\uD83D\uDE00"}` returns
+# the combined scalar '😀' instead of two UTF-16 surrogates '\ud83d\ude00'. Cap below 0.18
+# so the wheel legs keep the 0.17.3 authority the lockfile measured; revisit when upstream
+# settles both contracts.
+json5>=0.17.3,<0.18
 # The INI spec table imports this independent reader at module scope on purpose: wheel legs must
 # collect the same authority table the PR matrix runs, so a skipped reader cannot pass as coverage.
 iniconfig>=2.1.0,<2.2

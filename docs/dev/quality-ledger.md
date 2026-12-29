@@ -17054,3 +17054,22 @@ The paired instruction count on `load_json5_medium` is 59,558,563 → 59,780,533
 `.ci/ir-baseline.json` or `.ci/perf-snapshot.json` refresh was made, the pinned `rustc 1.97.1`
 toolchain and OIDC trusted-publishing setup are unchanged, `publish.yml` was not touched, and no
 test file was added or edited, so `QUALITY_MATRIX.md` stays as measured for v0.20.4.
+
+### (pw) Cap the JSON5 authority below 0.18.0 after the v0.20.5 Publish smoke failed (2026-12-29)
+
+Publish run 52434567939 installed pure-Python `json5` 0.18.0 (uploaded 2026-12-28T20:57:16Z, after
+PR #909's green matrix and the `v0.20.5` tag) on the wheel legs because `.ci/requirements-test.txt`
+carried an unbounded `json5>=0.17.3` while `uv.lock` pinned 0.17.3. Five wheel legs reddened on the
+same four reference-authority cases in `tests/test_json5_spec_table.py` and
+`tests/test_json_crosslib.py`: `{\u0031: 1}` and `{\u002E: 1}` now raise
+`ValueError: <string>:1 Unexpected ":" at column 8`, and `{"a": "\uD83D\uDE00"}` returns
+the combined scalar U+1F600 instead of the two UTF-16 surrogates '\ud83d\ude00'. Isolated
+`uv run --no-project --python 3.12 --with json5==0.18.0` against `==0.17.3`
+reproduced both changes, so the failure is an upstream authority contract change, not an engine
+regression: the wheel smoke blocked Release, leaving PyPI with no 0.20.5 artifact and no GitHub
+Release. The fix tightens the line to `json5>=0.17.3,<0.18` (matching
+`iniconfig>=2.1.0,<2.2`) with a comment recording the run number, date and four cases; `uv.lock`,
+every test file, `QUALITY_MATRIX.md`, `publish.yml`, the Rust crates and the lightweight `v0.20.5`
+tag on `7fd9f8f60` stay untouched. Decision: no re-tag here - land the bounded requirement first,
+and let the release owner re-run Publish (or re-tag the corrected tree) before any 0.20.5 wheel is
+uploaded.
