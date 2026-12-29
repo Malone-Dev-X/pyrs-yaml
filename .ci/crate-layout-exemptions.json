@@ -1,10 +1,5 @@
 {
   "exemptions": [
-    "crates/pyrs-yaml-core/src/editing/dirty.rs",
-    "crates/pyrs-yaml-core/src/editing/metadata.rs",
-    "crates/pyrs-yaml-core/src/editing/navigate.rs",
-    "crates/pyrs-yaml-core/src/editing/plan.rs",
-    "crates/pyrs-yaml-core/src/editing/region.rs",
     "crates/pyrs-yaml-core/src/file.rs",
     "crates/pyrs-yaml-core/src/i18n.rs",
     "crates/pyrs-yaml-core/src/parser/mod.rs",
