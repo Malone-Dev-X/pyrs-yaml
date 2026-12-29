@@ -46,12 +46,13 @@ status: new
   `python_version` マーカーを含まず、ロック済み版が上限を満たすことを確認する。
   片面だけの上限変更で Publish と PR の間の権威漂移が再開することはない。
 
-- **最初の crate を兄弟 `src/tests.rs` 配置へ移行** ——
-  `crates/pyrs-direct-gate/src/lib.rs` は `#[cfg(test)] mod tests;` のみを宣言し、単一の
-  ユニットテストは内容を変えずに `crates/pyrs-direct-gate/src/tests.rs` へ置いた。
-  `no_std` クレートルートの `extern crate std` と `super::*` による非公開アクセスは不変。
-  `.ci/crate-layout-exemptions.json` から該当項目を削除し、継承免除は 48 件から 47 件へ
-  単調に減少した。`scripts/check_crate_layout.py` と同 crate のテスト・clippy は通過する。
+- **全インライン単体テストを兄弟 `tests.rs` 配置へ移行** ——
+  ワークスペース各 crate の継承した 48 件のインライン `#[cfg(test)] mod tests { ... }`
+  はすべて兄弟 `src/tests.rs` または `src/<dir>/tests.rs` へ移り、ロジックファイルには
+  `#[cfg(test)] mod tests;` 宣言のみが残る。`super::*` による非公開アクセス、`no_std`
+  crate ルートの `extern crate std`、機能フラグ付きテスト宣言は不変で、テスト名と検証文も
+  そのまま（`#[test]` 総数は 1,257 のまま）。`.ci/crate-layout-exemptions.json` は
+  `{"exemptions": []}` へ空になり、`scripts/check_crate_layout.py` は免除 0 件を報告する。
 
 ### [v0.20.5] — 2026-12-29
 
