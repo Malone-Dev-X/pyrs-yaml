@@ -17111,3 +17111,18 @@ new inline bodies, empty optional directories, nested Rust sources under `tests/
 exemptions all fail (exit 1), while a missing crates tree or unreadable registry is a refusal
 (exit 2); migrating a crate deletes its entries and shrinks the set monotonically. No Rust source
 or behaviour moved in this change.
+
+### (pz) Gate reference-authority cap alignment across all four declaration surfaces (2026-12-30)
+
+(px) aligned six bounded reference authorities by hand across `.ci/requirements-test.txt`,
+`pyproject.toml`, `uv.lock` metadata and the resolved lock versions, but only verified the alignment
+with a one-off local script; a later hand edit on one surface could silently reopen the
+publish-versus-PR drift window that reddened publish run 52434567939.
+`scripts/check_authority_bounds.py` now enforces the invariant with a stdlib-only prek hook and five
+mutation-tested cases (`tests/test_authority_bounds_gate.py`): identical specifiers across the four
+surfaces, no `python_version` marker (which `quality_matrix.py` would read as an oracle absent from
+a leg, the defect that reddened nine test legs in #913's first attempt), and every locked resolved
+version satisfying its cap; unreadable or unsupported inputs refuse with exit 2. Decision: keep the
+gate stdlib-only and shape-bounded (`>=A,<B`) rather than adding a `packaging` runtime dependency to
+the hook; patch-level drift within an allowed band remains a documented residual, closed only by
+changing the Publish wheel legs to install from `uv.lock` in a separate decision.

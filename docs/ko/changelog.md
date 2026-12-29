@@ -39,6 +39,13 @@ status: new
   권위를 유지하므로 Quality Matrix 판정은 불변이며, 해석된 버전·테스트·임계값도
   바뀌지 않았다.
 
+- **참조 권위 상한을 네 선언 표면의 검증 불변식으로 전환** ——
+  `scripts/check_authority_bounds.py`(prek 훅 + 변이 프로브 5건)가 여섯 개의 상한 있는
+  참조 권위에 대해 `.ci/requirements-test.txt`, `pyproject.toml`의 `test` 그룹,
+  `uv.lock`의 두 `[package.metadata.requires-dev]` 배열의 specifier가 동일하고
+  `python_version` 마커가 없으며, 잠금 해석 버전이 상한을 만족하는지 확인한다.
+  한쪽 표면만 상한을 바꿔 Publish와 PR 사이의 권위 표류가 다시 열리지 않는다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

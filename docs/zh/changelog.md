@@ -36,6 +36,13 @@ status: new
   run 45136780406 的 `PyYAML 6.0.4`）。未新增 `python_version` 标记，每条 leg 的
   参考权威保持一致，Quality Matrix 判定不变；解析版本、测试与阈值均未改动。
 
+- **参考权威上界成为四处声明的受检不变量** ——
+  `scripts/check_authority_bounds.py`（prek 钩子 + 5 个变异探针）校验六个受界权威在
+  `.ci/requirements-test.txt`、`pyproject.toml` 的 `test` 组以及 `uv.lock` 的
+  两个 `[package.metadata.requires-dev]` 数组中声明完全一致的 specifier、不含
+  `python_version` 标记，且锁中每个解析版本都满足上界；单侧改动上界不会再打开
+  发布与 PR 之间的权威漂移窗口。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

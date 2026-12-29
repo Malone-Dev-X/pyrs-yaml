@@ -38,6 +38,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   added, so every leg keeps the same reference authority and the Quality Matrix verdicts stay
   unchanged; no resolved version, test or threshold changed.
 
+- **Reference-authority caps are now a checked four-surface invariant** —
+  `scripts/check_authority_bounds.py` (prek hook + five mutation probes) asserts that the six
+  bounded authorities in `.ci/requirements-test.txt`, `pyproject.toml`'s `test` group and both
+  `uv.lock` `[package.metadata.requires-dev]` arrays declare identical specifiers with no
+  `python_version` marker, and that every resolved lock version satisfies its cap. A cap edited
+  on only one declaration surface can no longer reopen the publish-versus-PR drift window.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

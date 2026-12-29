@@ -39,6 +39,13 @@ status: new
   `python_version` マーカーは追加せず全 leg が同じ参照権威を保つため Quality Matrix の
   判定は不変で、解決済みの版・テスト・しきい値も変更していない。
 
+- **参照権威の上限を四か所の宣言で検証する不変条件にした** ——
+  `scripts/check_authority_bounds.py`（prek フック＋5 件の変異プローブ）が、六つの上限付き
+  参照権威について `.ci/requirements-test.txt`、`pyproject.toml` の `test` グループ、
+  `uv.lock` の二つの `[package.metadata.requires-dev]` 配列の specifier が一致し、
+  `python_version` マーカーを含まず、ロック済み版が上限を満たすことを確認する。
+  片面だけの上限変更で Publish と PR の間の権威漂移が再開することはない。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">
