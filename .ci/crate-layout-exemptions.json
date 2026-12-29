@@ -1,16 +1,8 @@
 {
   "exemptions": [
-    "crates/pyrs-csv/src/error.rs",
-    "crates/pyrs-csv/src/parser.rs",
-    "crates/pyrs-csv/src/writer.rs",
-    "crates/pyrs-ini/src/error.rs",
-    "crates/pyrs-ini/src/reader.rs",
-    "crates/pyrs-ini/src/writer.rs",
     "crates/pyrs-json/src/documents.rs",
     "crates/pyrs-json/src/parser.rs",
     "crates/pyrs-json/src/writer.rs",
-    "crates/pyrs-schema/src/schema.rs",
-    "crates/pyrs-schema/src/types.rs",
     "crates/pyrs-toml/src/parser.rs",
     "crates/pyrs-toml/src/writer.rs",
     "crates/pyrs-xml/src/error.rs",
