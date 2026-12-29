@@ -16,19 +16,24 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.5] — 2026-12-29
+
+<details markdown="1">
+<summary>JSON5 특수 공백 전부 수용 · 기록기 첫 바이트 배제 · 이중 직접 진입점</summary>
+
 #### 성능
 
-- **JSON5 직접 판독기가 모든 특수 공백을 수용하고 단일 진입점으로 통합, 기록기는 숫자가 아닌
+- **JSON5 직접 판독기가 모든 특수 공백을 수용하고, 기록기는 숫자가 아닌
   스칼라를 첫 바이트에서 배제** —— `skip_ws`가 25개 JSON5 공백 코드포인트 전부를 정확한 UTF-8
   바이트 열로 비교합니다(ASCII VT, NEL을 제외한 비 ASCII `White_Space` 18개, U+FEFF). `//`는
   여전히 LF/CR에서만 끝나고 U+0085 및 U+001C..=U+001F는 문서 전체가 AST로 폴백합니다.
-  `load_json5`는 중복된 엄격 JSON 사전 탐색을 제거해 `json5_fast`를 유일한 직접 진입점으로
-  만들었고, `is_json5_number`는 첫 바이트에서 숫자가 아닌 스칼라를 거부합니다. 동일 세션
+  `load_json5`는 `json_fast` 사전 탐색을 유지한 뒤 `json5_fast`, 이어서 AST로 진행하고,
+  `is_json5_number`는 첫 바이트에서 숫자가 아닌 스칼라를 거부합니다. 동일 세션
   9배치 짝 비교(`ROUNDS=9`, `TARGET_SECONDS=0.1`)에서 명령 수는 `load_json5_medium`이
-  0.81%, `to_json5_medium`이 1.66% 줄었고 `to_json_medium` / `to_jsonc_medium`은 변하지
-  않았습니다. 벽시계 짝 비교에서 `unicode_values` 읽기는 강제 AST의 4.33x·`pyjson5`의
-  1.11x, `medium_120` 압축 쓰기는 `to_json`의 1.10x였습니다. 이 값은 동일 세션 내 비교일
-  뿐 절대 시각이 아닙니다.
+  0.37% 증가(59,558,563 → 59,780,533, 0.5% 허용 범위 내), `to_json5_medium`이 1.66%
+  줄었고 `to_json_medium` / `to_jsonc_medium`은 변하지 않았습니다. 벽시계 짝 비교에서
+  `unicode_values` 읽기는 강제 AST의 4.33x·`pyjson5`의 1.11x, `medium_120` 압축 쓰기는
+  `to_json`의 1.10x였습니다. 이 값은 동일 세션 내 비교일 뿐 절대 시각이 아닙니다.
 
 - **JSON5 직접 판독기가 UTF-8 본문·Unicode 키·`\u` 이스케이프 지원** —— `load_json5`가
   UTF-8 문자열 본문, Unicode 식별자 키, `\uXXXX` 이스케이프(서로게이트 쌍 포함)를 바이트
@@ -48,6 +53,8 @@ status: new
   `scripts/dependency_merge_gate.py`가 이제 `mergeStateStatus`도 함께 읽고, 확정되지 않은
   스냅샷을 횟수 제한을 두고 다시 읽으며, `BEHIND` 브랜치를 기존 rebase 복구 경로로 넘깁니다.
   확정된 `CONFLICTING`, 나머지 모든 안전 규칙, rebase 후 새 head의 필수 검사는 그대로 적용됩니다.
+
+</details>
 
 ### [v0.20.4] — 2026-12-28
 

@@ -18,15 +18,21 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.5] — 2026-12-29
+
+<details markdown="1">
+<summary>JSON5 非常规空白全覆盖 · 写端首字节剔除 · 双直读入口</summary>
+
 #### 性能
 
-- **JSON5 直读器纳入全部非常规空白并收敛为单入口；写端更早剔除数值标量** —— `skip_ws` 现按
+- **JSON5 直读器纳入全部非常规空白；写端更早剔除数值标量** —— `skip_ws` 现按
   精确 UTF-8 字节序列匹配全部 25 个 JSON5 空白码点（ASCII VT、除 NEL 外的 18 个非 ASCII
   `White_Space` 与 U+FEFF），`//` 仍只由 LF/CR 终止，U+0085 与 U+001C..=U+001F 仍整篇回退
-  AST；`load_json5` 移除冗余的严格 JSON 首探，使 `json5_fast` 成为唯一直接入口，
+  AST；`load_json5` 保留 `json_fast` 首探，其后才是 `json5_fast` 与 AST，
   `is_json5_number` 在首字节即拒绝非数值标量。同会话九批次配对（`ROUNDS=9`、
-  `TARGET_SECONDS=0.1`）中，计数指令在 `load_json5_medium` 下降 0.81%、在 `to_json5_medium`
-  下降 1.66%，`to_json_medium` / `to_jsonc_medium` 未移动；墙钟配对中 `unicode_values` 读端
+  `TARGET_SECONDS=0.1`）中，计数指令在 `load_json5_medium` 上升 0.37%
+  （59,558,563 → 59,780,533，在 0.5% 容差内）、在 `to_json5_medium` 下降 1.66%，
+  `to_json_medium` / `to_jsonc_medium` 未移动；墙钟配对中 `unicode_values` 读端
   为 4.33x 强制 AST 与 1.11x `pyjson5`，`medium_120` 紧凑写端为 1.10x `to_json`。比值仅为
   同会话比较，非绝对时钟。
 
@@ -44,6 +50,8 @@ status: new
   `scripts/dependency_merge_gate.py` 现一并读取 `mergeStateStatus`，对未确定的快照做有界重读，
   并把 `BEHIND` 分支交回既有 rebase 恢复流程而非提前拒绝；实测为 `CONFLICTING` 的状态、
   其余全部安全规则以及 rebase 后新 head 的必需检查仍然生效。
+
+</details>
 
 ### [v0.20.4] — 2026-12-28
 

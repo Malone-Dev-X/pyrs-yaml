@@ -17039,3 +17039,18 @@ four locale performance pages (pyrs writers start from an AST, not the same Pyth
 `GUARD_MEMBER` in `tests/test_json5_spec_table.py` and `scripts/bench_json5_direct.py`, the
 composite IR guard `json5_route_is_fast && !json_route_is_fast`, every `.ci` floor and tolerance,
 and every published benchmark table remain untouched.
+
+### (pv) v0.20.5 ships the corrected JSON5 hot-path entries and five-locale cleanup (2026-12-29)
+
+The `release/v0.20.5` branch folds the three Performance entries and the one Fixed entry from
+`[Unreleased]` into a dated `[v0.20.5] — 2026-12-29` block across the root changelog and all four
+locale mirrors, then bumps the 11 workspace crates, `Cargo.lock`, `fuzz/Cargo.lock` and the four
+`__version__` API examples from 0.20.4 to 0.20.5. The #908 lead-in in all five mirrors was rewritten
+to the post-`9b0235def` state: `json_fast` remains the first probe before `json5_fast` and the AST,
+and every "single entry point" / 0.81% claim was removed from the released text.
+
+The paired instruction count on `load_json5_medium` is 59,558,563 → 59,780,533 (+0.37%), inside the
+0.5% tolerance; `to_json5_medium` fell 1.66% and the other writer targets did not move. No
+`.ci/ir-baseline.json` or `.ci/perf-snapshot.json` refresh was made, the pinned `rustc 1.97.1`
+toolchain and OIDC trusted-publishing setup are unchanged, `publish.yml` was not touched, and no
+test file was added or edited, so `QUALITY_MATRIX.md` stays as measured for v0.20.4.
