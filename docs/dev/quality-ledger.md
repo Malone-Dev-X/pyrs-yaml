@@ -17074,22 +17074,24 @@ tag on `7fd9f8f60` stay untouched. Decision: no re-tag here - land the bounded r
 and let the release owner re-run Publish (or re-tag the corrected tree) before any 0.20.5 wheel is
 uploaded.
 
-### (px) Align reference-authority upper bounds with `uv.lock` across Python bands (2026-12-29)
+### (px) Align reference-authority upper bounds with `uv.lock` without adding leg markers (2026-12-29)
 
 Publish run 52434567939 reddened five wheel legs when pure-Python `json5` 0.18.0 replaced the
 locked 0.17.3 authority between PR #909's green matrix and the `v0.20.5` tag; (pw) capped that one
 line, but the same Publish-versus-PR time window remained open on every other unbounded oracle in
-`.ci/requirements-test.txt` and `pyproject.toml`'s `test` group. `uv.lock` resolves different
-versions per Python band for three of them: `ruamel-yaml` 0.18.16 (<3.9) / 0.19.1 (>=3.9),
-`tomlkit` 0.13.3 (<3.9) / 0.15.2 (>=3.9), and `jsonschema` 4.23.0 (<3.9) / 4.25.1 (3.9) /
-4.26.0 (>=3.10), with `PyYAML` 6.0.3 and `json5` 0.17.3 on every band;
-`tests/test_document_validate_suite.py` already keys a legacy exclusion set on the 4.25.1
-boundary. Both declaration files and the two
-`[package.metadata.requires-dev]` arrays in `uv.lock` now carry matching band-aware upper bounds:
-`PyYAML>=6.0,<6.0.4`, `ruamel-yaml>=0.18.16,<0.19` / `>=0.19.1,<0.20`, `tomlkit>=0.12,<0.14` /
-`>=0.15.2,<0.16`, `json5>=0.17.3,<0.18`, `iniconfig>=2.1.0,<2.2` (unchanged) and `jsonschema`
-`<4.24` / `<4.26` / `<4.27`. No resolved version, test file, IR floor, tolerance or workflow
-changed; a three-way semantic comparison of the 10 authority lines and 10 positive/negative cap
-probes passed locally. Decision: bounds mirror the measured lock bands rather than exact `==`
-pins, keeping the repository's band-cap convention while closing the cross-file oracle drift; no
-new checker was added in this change.
+`.ci/requirements-test.txt` and `pyproject.toml`'s `test` group. A first attempt used
+`python_version` markers to express the exact per-band versions `uv.lock` resolves
+(`ruamel-yaml` 0.18.16 / 0.19.1, `tomlkit` 0.13.3 / 0.15.2, `jsonschema` 4.23.0 / 4.25.1 /
+4.26.0), and nine test legs reddened: `scripts/quality_matrix.py::_leg_restricted` reads any
+`python_version` marker as "this oracle is missing on some leg", which turned TOML parity from
+`yes` to `partial` and opened `parity-tier:json-jsonc-json5` in `tests/test_quality_matrix.py`.
+Version bands are not leg availability, so the second attempt expresses the same lock ceiling with
+marker-free specifiers: `PyYAML>=6.0,<6.0.4`, `ruamel-yaml>=0.18.16,<0.20`,
+`tomlkit>=0.12,<0.16`, `json5>=0.17.3,<0.18`, `iniconfig>=2.1.0,<2.2` (unchanged) and
+`jsonschema>=4.23.0,<4.27`. Across Python bands, resolver Requires-Python still selects exactly
+the locked versions, while the next minor/major authority release is refused on wheel legs; no
+leg loses an oracle and `tests/test_quality_matrix.py` passes 69/69 unchanged. All three
+declaration surfaces (`.ci/requirements-test.txt`, `pyproject.toml` and `uv.lock`'s two
+`[package.metadata.requires-dev]` arrays) carry the same six bounds. Decision: cap oracle ceilings
+without changing leg availability or the measured Quality Matrix contract; no resolved version,
+test, IR floor, tolerance or new checker was added.
