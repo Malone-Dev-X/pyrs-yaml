@@ -25,18 +25,18 @@ PyYAML と異なり、pyrs-yaml は**すべてのフォーマットとメタデ�
 - **フロー/ブロックフォーマット** — `[]`/`{}` とブロックスタイルを保持
 
 !!! note "ベンチマーク環境"
-    CodSpeed CI はシミュレーションモード（実時間ではなく命令数）で実行されます。以下の数値は `scripts/bench_snapshot.py` が 2026-11-04 にバッチ計時で記録したものです。相対的な高速化率は目安であり、インタープリタ、ハードウェア、文書によって変動します。
+    CodSpeed CI はシミュレーションモード（実時間ではなく命令数）で実行されます。以下の数値は `scripts/bench_snapshot.py` が 2026-12-29 にバッチ計時で記録したものです。相対的な高速化率は目安であり、インタープリタ、ハードウェア、文書によって変動します。
 
 ## パフォーマンス
 
-Rust バックエンドは PyYAML より解析で **27–40 倍**、シリアライズで **276–316 倍高速**：
+Rust バックエンドは PyYAML より解析で **27–35 倍**、シリアライズで **265–376 倍高速**：
 
 <!-- bench: layout=operations format=yaml operation=parse,serialize,roundtrip size=large -->
 | Operation | pyrs-yaml | PyYAML |
 |-----------|-----------|--------|
-| Parse (large) | 69 µs | 2.3 ms |
-| Serialize (large) | 4.8 µs | 1.3 ms |
-| Round-trip | 77 µs | 3.9 ms |
+| Parse (large) | 69 µs | 2.2 ms |
+| Serialize (large) | 5.1 µs | 1.4 ms |
+| Round-trip | 78 µs | 3.8 ms |
 
 ## カスタム AST
 

@@ -23,27 +23,27 @@ pyrs-yaml のパフォーマンスベンチマーク。CodSpeed のシミュレ�
 <!-- bench: layout=sizes format=yaml operation=parse sizes=small,medium,large baseline=PyYAML -->
 | YAMLサイズ | pyrs-yaml | PyYAML | ruamel.yaml | yaml-rs | ryaml | PyYAML比の高速化 |
 | ----------- | ----------- | -------- | ------------- | ---: | ---: | ------------------- |
-| 小（約100 B） | 5.3 µs | 144 µs | 338 µs | 1.9 µs | 5.4 µs | **27×** |
-| 中（約690 B） | 25 µs | 994 µs | 2.2 ms | 10 µs | 31 µs | **40×** |
-| 大（約2 KB） | 69 µs | 2.3 ms | 5.5 ms | 26 µs | 74 µs | **34×** |
+| 小（約100 B） | 5.2 µs | 140 µs | 313 µs | 1.9 µs | 5.5 µs | **27×** |
+| 中（約690 B） | 27 µs | 950 µs | 2.1 ms | 10 µs | 29 µs | **35×** |
+| 大（約2 KB） | 69 µs | 2.2 ms | 5.4 ms | 25 µs | 72 µs | **32×** |
 
 ## シリアライズパフォーマンス
 
 <!-- bench: layout=sizes format=yaml operation=serialize sizes=small,medium,large baseline=PyYAML -->
 | YAMLサイズ | pyrs-yaml | PyYAML | ruamel.yaml | yaml-rs | ryaml | PyYAML比の高速化 |
 | ----------- | ----------- | -------- | ------------- | ---: | ---: | ------------------- |
-| 小（約100 B） | 0.28 µs | 88 µs | 220 µs | 0.91 µs | 3.6 µs | **311×** |
-| 中（約690 B） | 1.4 µs | 450 µs | 1.3 ms | 5.9 µs | 15 µs | **316×** |
-| 大（約2 KB） | 4.8 µs | 1.3 ms | 3.0 ms | 16 µs | 42 µs | **276×** |
+| 小（約100 B） | 0.28 µs | 92 µs | 195 µs | 0.87 µs | 2.9 µs | **333×** |
+| 中（約690 B） | 1.3 µs | 497 µs | 1.1 ms | 5.6 µs | 17 µs | **376×** |
+| 大（約2 KB） | 5.1 µs | 1.4 ms | 3.1 ms | 16 µs | 46 µs | **265×** |
 
 ## ラウンドトリップパフォーマンス
 
 <!-- bench: layout=sizes format=yaml operation=roundtrip sizes=small,medium,large baseline=PyYAML -->
 | YAMLサイズ | pyrs-yaml | PyYAML | ruamel.yaml | yaml-rs | ryaml | PyYAML比の高速化 |
 | ----------- | ----------- | -------- | ------------- | ---: | ---: | ------------------- |
-| 小（約100 B） | 5.6 µs | 252 µs | 567 µs | 2.8 µs | 10 µs | **45×** |
-| 中（約690 B） | 26 µs | 1.3 ms | 3.6 ms | 17 µs | 48 µs | **50×** |
-| 大（約2 KB） | 77 µs | 3.9 ms | 8.2 ms | 47 µs | 118 µs | **51×** |
+| 小（約100 B） | 6.1 µs | 235 µs | 610 µs | 3.0 µs | 10 µs | **38×** |
+| 中（約690 B） | 28 µs | 1.4 ms | 3.5 ms | 17 µs | 45 µs | **50×** |
+| 大（約2 KB） | 78 µs | 3.8 ms | 9.0 ms | 46 µs | 122 µs | **49×** |
 
 ### JSON
 
@@ -52,8 +52,8 @@ pyrs-yaml のパフォーマンスベンチマーク。CodSpeed のシミュレ�
 <!-- bench: layout=sizes format=json operation=parse sizes=config,large baseline=json -->
 | 文書 | pyrs-yaml | json | orjson | json比の高速化 |
 | --- | ---: | ---: | ---: | ---: |
-| 設定 (~123 B) | 0.56 µs | 1.3 µs | 0.43 µs | **2.3×** |
-| 大 (~1.9 KB) | 6.7 µs | 9.4 µs | 4.7 µs | **1.4×** |
+| 設定 (~123 B) | 0.57 µs | 1.3 µs | 0.46 µs | **2.2×** |
+| 大 (~1.9 KB) | 7.1 µs | 9.2 µs | 4.4 µs | **1.3×** |
 
 ### TOML
 
@@ -62,17 +62,17 @@ TOML テキストを `pyrs_yaml.load_toml`、標準ライブラリの `tomllib`�
 <!-- bench: layout=sizes format=toml operation=parse sizes=hot,config baseline=rtoml -->
 | 文書 | pyrs-yaml | tomllib | rtoml | rtoml比の高速化 |
 | --- | ---: | ---: | ---: | ---: |
-| ホット (~1.8 KB) | 26 µs | 204 µs | 18 µs | **0.7×** |
-| 設定 (~2.1 KB) | 41 µs | 361 µs | 30 µs | **0.7×** |
+| ホット (~1.8 KB) | 29 µs | 176 µs | 20 µs | **0.7×** |
+| 設定 (~2.1 KB) | 41 µs | 362 µs | 29 µs | **0.7×** |
 
 ### JSON5
 
-小さな JSON5 文書 1 本を `pyjson5` と。独立系の JSON5 読み取り器はこれが唯一です。ここではこちらが遅く、JSON5 読み取りは残っている最適化課題です。
+小さな JSON5 文書 1 本を `pyjson5` と。独立系の JSON5 読み取り器はこれが唯一です。v0.20.5 のホットパス改善によりこの計測では `pyjson5` を上回りました。ただし比率は目安であり、文書サイズによって変動します。
 
 <!-- bench: layout=sizes format=json5 operation=parse sizes=config baseline=pyjson5 -->
 | 文書 | pyrs-yaml | pyjson5 | pyjson5比の高速化 |
 | --- | ---: | ---: | ---: |
-| 設定 (~83 B) | 1.9 µs | 0.65 µs | **0.3×** |
+| 設定 (~83 B) | 0.44 µs | 0.67 µs | **1.5×** |
 
 ## Rust側ベンチマーク（divan）
 
@@ -97,17 +97,17 @@ Rust の CodSpeed レグ（`cargo codspeed`、シミュレーションモード�
 
 ## 主な知見
 
-1. :material-trending-up: **pyrs-yamlはPyYAMLより解析で27〜40倍、シリアライズで276〜316倍高速**
-2. :material-trending-up: **pyrs-yamlはラウンドトリップ機能を維持しながらruamel.yamlより解析で64〜89倍、シリアライズで634〜888倍高速**
-3. :material-trending-up: **ラウンドトリップはPyYAMLより45〜51倍、ruamel.yamlより101〜135倍高速**
-4. :material-scale-balance: **Rust バックエンドの相手が結果を分けます** — `yaml-rs` はラウンドトリップツリーではなく素のオブジェクトを返すため、解析で2.5〜2.8倍、ラウンドトリップで1.6〜2.0倍速い。代わりに pyrs-yaml のシリアライズは3.2〜4.1倍速くなります
+1. :material-trending-up: **pyrs-yamlはPyYAMLより解析で27〜35倍、シリアライズで265〜376倍高速**
+2. :material-trending-up: **pyrs-yamlはラウンドトリップ機能を維持しながらruamel.yamlより解析で60〜78倍、シリアライズで600〜837倍高速**
+3. :material-trending-up: **ラウンドトリップはPyYAMLより38〜50倍、ruamel.yamlより99〜126倍高速**
+4. :material-scale-balance: **Rust バックエンドの相手が結果を分けます** — `yaml-rs` はラウンドトリップツリーではなく素のオブジェクトを返すため、解析で2.6〜2.7倍、ラウンドトリップで1.6〜2.1倍速い。代わりに pyrs-yaml のシリアライズは3.1〜4.2倍速くなります
 5. :material-bolt: **Rust側パース**は Python 呼び出しのオーバーヘッドがなく、シミュレーションレグが操作ごとにコストを分解します
 6. :material-bolt: **シリアライズ**は同じシミュレーションレグで常にパースコストを下回ります
 7. :material-chart-line: **高速化の優位性は、あらゆるドキュメントサイズで一貫している**
 
 ## 注記
 
-- Python 表：2026-11-04 に `scripts/bench_snapshot.py` が記録したバッチ計時のウォールクロック値。スナップショット（`.ci/perf-snapshot.json`）に環境、ライブラリのバージョン、フィクスチャのサイズを記録
+- Python 表：2026-12-29 に `scripts/bench_snapshot.py` が記録したバッチ計時のウォールクロック値。スナップショット（`.ci/perf-snapshot.json`）に環境、ライブラリのバージョン、フィクスチャのサイズを記録
 - CodSpeed CI はシミュレーションモードで命令数を報告し、相対トレンドの追跡に使います
 - 倍率は目安であり、インタープリタ、ハードウェア、文書サイズによって変動します
 - PyYAMLのベンチマークは `safe_load` / `safe_dump` を使用（同等の安全保証）

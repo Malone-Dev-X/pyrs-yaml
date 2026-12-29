@@ -49,7 +49,7 @@ yaml_str = yaml.safe_dump(data)
 | Feature | PyYAML | pyrs-yaml |
 |---------|--------|-----------|
 | Round-trip preservation | :material-close: Loses comments/anchors | :material-check: Preserves everything |
-| Performance | Baseline | **27–40× faster parsing, 276–316× faster serialization** |
+| Performance | Baseline | **27–35× faster parsing, 265–376× faster serialization** |
 | Type hints | Partial | :material-check: Full `.pyi` stubs |
 | ABI3 wheel | N/A | :material-check: Single wheel for all Python versions |
 | i18n errors | :material-close: English only | :material-check: English + Chinese |

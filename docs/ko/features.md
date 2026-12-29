@@ -27,16 +27,16 @@ PyYAML과 달리, pyrs-yaml는 **모든 서식과 메타데이터를 유지**합
 ## 성능
 
 !!! note "벤치마크 환경"
-    CodSpeed CI는 시뮬레이션 모드(실제 시간이 아닌 명령 수)로 실행됩니다. 아래 수치는 2026-11-04에 `scripts/bench_snapshot.py`가 배치 측정으로 기록한 값입니다. 상대 속도는 참고용이며 인터프리터, 하드웨어, 문서에 따라 달라집니다.
+    CodSpeed CI는 시뮬레이션 모드(실제 시간이 아닌 명령 수)로 실행됩니다. 아래 수치는 2026-12-29에 `scripts/bench_snapshot.py`가 배치 측정으로 기록한 값입니다. 상대 속도는 참고용이며 인터프리터, 하드웨어, 문서에 따라 달라집니다.
 
-Rust 백엔드는 PyYAML보다 파싱 **27–40배**, 직렬화 **276–316배 빠릅니다**:
+Rust 백엔드는 PyYAML보다 파싱 **27–35배**, 직렬화 **265–376배 빠릅니다**:
 
 <!-- bench: layout=operations format=yaml operation=parse,serialize,roundtrip size=large -->
 | Operation | pyrs-yaml | PyYAML |
 |-----------|-----------|--------|
-| Parse (large) | 69 µs | 2.3 ms |
-| Serialize (large) | 4.8 µs | 1.3 ms |
-| Round-trip | 77 µs | 3.9 ms |
+| Parse (large) | 69 µs | 2.2 ms |
+| Serialize (large) | 5.1 µs | 1.4 ms |
+| Round-trip | 78 µs | 3.8 ms |
 
 ## 커스텀 AST
 
