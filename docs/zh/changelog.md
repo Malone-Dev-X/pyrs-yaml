@@ -20,6 +20,16 @@ status: new
 
 #### 性能
 
+- **JSON5 直读器纳入全部非常规空白并收敛为单入口；写端更早剔除数值标量** —— `skip_ws` 现按
+  精确 UTF-8 字节序列匹配全部 25 个 JSON5 空白码点（ASCII VT、除 NEL 外的 18 个非 ASCII
+  `White_Space` 与 U+FEFF），`//` 仍只由 LF/CR 终止，U+0085 与 U+001C..=U+001F 仍整篇回退
+  AST；`load_json5` 移除冗余的严格 JSON 首探，使 `json5_fast` 成为唯一直接入口，
+  `is_json5_number` 在首字节即拒绝非数值标量。同会话九批次配对（`ROUNDS=9`、
+  `TARGET_SECONDS=0.1`）中，计数指令在 `load_json5_medium` 下降 0.81%、在 `to_json5_medium`
+  下降 1.66%，`to_json_medium` / `to_jsonc_medium` 未移动；墙钟配对中 `unicode_values` 读端
+  为 4.33x 强制 AST 与 1.11x `pyjson5`，`medium_120` 紧凑写端为 1.10x `to_json`。比值仅为
+  同会话比较，非绝对时钟。
+
 - **JSON5 直读器覆盖 UTF-8 文本、Unicode 键与 `\u` 转义** —— `load_json5` 现于字节扫描器直接
   解析 UTF-8 字符串体、Unicode 裸标识符键与 `\uXXXX` 转义（含代理对），并在大文档上复用重复的
   成员名字符串；行续、带转义的键、非常规空白与非法转义仍整篇回退 AST。在同会话九批次配对

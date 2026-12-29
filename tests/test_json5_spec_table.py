@@ -348,3 +348,96 @@ def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
         for doc in (direct_doc, fallback_doc):
             with pytest.raises(pyrs_yaml.YamlParseError):
                 pyrs_yaml.load_json5(doc)
+
+
+# --- Exotic-whitespace closure probes (N1..N6, N8) ----------------------------
+# Constructed with `chr(...)` so the source file itself never contains a raw NEL,
+# VT/FF, LS/PS or BOM that an editor could silently normalise away.
+NEL = chr(0x85)
+VT = chr(0x0B)
+FF = chr(0x0C)
+BOM = chr(0xFEFF)
+JSON5_NON_ASCII_WS = tuple(
+    chr(cp)
+    for cp in (
+        0xA0,
+        0x1680,
+        *range(0x2000, 0x200B),
+        0x2028,
+        0x2029,
+        0x202F,
+        0x205F,
+        0x3000,
+    )
+)
+
+
+@pytest.mark.parametrize("doc", ["{" + NEL + "a: 1}", NEL + "{}"])
+def test_n1_nel_is_never_json5_whitespace(doc):
+    """U+0085 NEL is in Unicode White_Space but JSON5 explicitly excludes it."""
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5(doc)
+
+
+@pytest.mark.parametrize("cp", [0x1C, 0x1D, 0x1E, 0x1F])
+def test_n2_c1_separators_are_never_json5_whitespace(cp):
+    """U+001C..U+001F are not JSON5 whitespace; the fast path must bail, not accept."""
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5("{" + chr(cp) + "a: 1}")
+
+
+@pytest.mark.parametrize("terminator", [LS, PS])
+def test_n3_ls_and_ps_do_not_terminate_a_line_comment(terminator):
+    """Only CR/LF end a `//` comment; LS/PS leave the rest of the document commented out."""
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5("// c" + terminator + " {a: 1}")
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        BOM + "{a: 1}",
+        "{" + NBSP + "a" + EM_SPACE + ":" + THIN_SPACE + "1" + LS + "," + PS + "}",
+    ],
+)
+def test_n4_bom_and_exotic_separators_match_the_forced_ast_settlement(doc):
+    fallback = pyrs_yaml.load_json5(forced_fallback_document("{a: 1}"))
+    assert fallback.pop("__guard__") == "A"
+    assert repr(pyrs_yaml.load_json5(doc)) == repr(fallback)
+
+
+@pytest.mark.parametrize("doc", ["{" + VT + " a:" + FF + " 1}", "{a:" + VT + " 1}", "{a:" + FF + " 1}"])
+def test_n5_vt_and_ff_are_legal_whitespace_at_every_separation_point(doc):
+    """VT/FF are legal wherever JSON5 separation is allowed, including after the colon."""
+    assert pyrs_yaml.load_json5(doc) == {"a": 1}
+
+
+def test_n5_bare_unicode_escape_text_is_still_rejected():
+    """The 6-character `\\u000b` source spelling is a bare escape, not a VT code point."""
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5("{a:" + UESC + "000b 1}")
+    # In an identifier key an escaped VT is a legal ES5 IdentifierName escape,
+    # and every reference agrees on the decoded name.
+    assert pyrs_yaml.load_json5("{" + UESC + "000ba: 1}") == {VT + "a": 1}
+
+
+def test_n6_unclosed_block_comment_and_ls_in_string_content():
+    with pytest.raises(pyrs_yaml.YamlParseError):
+        pyrs_yaml.load_json5("{a: 1 /*x}")
+    assert pyrs_yaml.load_json5("{a: 'x" + LS + "y'}") == {"a": "x" + LS + "y"}
+
+
+@pytest.mark.parametrize("ws", (*JSON5_NON_ASCII_WS, BOM, VT, FF))
+def test_every_json5_exotic_whitespace_code_point_matches_the_ast_settlement(ws):
+    """All 25 JSON5 whitespace code points produce the exact AST value on the direct route."""
+    direct = pyrs_yaml.load_json5("{" + ws + "a: 1" + ws + "}")
+    fallback = pyrs_yaml.load_json5(forced_fallback_document("{a: 1}"))
+    assert fallback.pop("__guard__") == "A"
+    assert repr(direct) == repr(fallback), f"U+{ord(ws):04X}"
+
+
+def test_n8_line_continuation_guard_stays_the_forced_ast_oracle():
+    assert GUARD_MEMBER == ', __guard__: "' + BS + "\n" + 'A"'
+    fallback = pyrs_yaml.load_json5(forced_fallback_document("{a: 1}"))
+    assert fallback.pop("__guard__") == "A"
+    assert fallback == {"a": 1}

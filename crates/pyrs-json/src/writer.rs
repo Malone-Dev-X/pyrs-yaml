@@ -645,12 +645,24 @@ fn write_plain(
 /// was the second half of #312, and the bare token for a value is emitted by `write_plain` from the
 /// resolved float instead.
 pub(crate) fn is_json5_number(text: &str) -> bool {
-    // Strip a single leading sign for the numeric checks below.
-    let (sign_len, body) = match text.as_bytes().first() {
-        Some(b'+') | Some(b'-') => (1, &text[1..]),
-        _ => (0, text),
+    let bytes = text.as_bytes();
+    // Every JSON5-only number form starts with a sign, a dot or a digit; a
+    // single first-byte check rejects ordinary words before any slicing or
+    // secondary walk (the `Mode::Json5` path asks this on every plain scalar
+    // that failed `is_json_number`).
+    let Some(&first) = bytes.first() else {
+        return false;
     };
-    let _ = sign_len;
+    if !matches!(first, b'+' | b'-' | b'.' | b'0'..=b'9') {
+        return false;
+    }
+    // Strip a single leading sign for the numeric checks below, remembering
+    // whether it was `+` so the final branch does not re-scan the whole text.
+    let (has_plus, body) = match first {
+        b'+' => (true, &text[1..]),
+        b'-' => (false, &text[1..]),
+        _ => (false, text),
+    };
     // hexadecimal integer: 0x / 0X + at least one hex digit.
     if (body.starts_with("0x") || body.starts_with("0X"))
         && body.len() > 2
@@ -668,7 +680,7 @@ pub(crate) fn is_json5_number(text: &str) -> bool {
     // leading `+` on an otherwise-strict JSON number (e.g. `+7`, `+1.5`). The body must not carry a
     // sign of its own: the strip above makes `+-1` look like `-1`, which `is_json_number` accepts,
     // but no JSON5 reader takes a second sign (libFuzzer `json_roundtrip` crash-0a929a32).
-    text.starts_with('+') && !body.starts_with(['+', '-']) && is_json_number(body)
+    has_plus && !body.starts_with(['+', '-']) && is_json_number(body)
 }
 
 /// The integer part JSON5's grammar accepts before a trailing dot: a lone `0`, or a digit other
@@ -875,6 +887,44 @@ fn indent(out: &mut String, step: usize, level: usize) {
 mod tests {
     use super::*;
     use crate::parser::from_json;
+
+    #[test]
+    fn is_json5_number_truth_table_is_unchanged() {
+        for (text, want) in [
+            ("0x1F", true),
+            ("0Xff", true),
+            ("+0x1F", true),
+            ("-0x1F", true),
+            ("0x", false),
+            ("0X", false),
+            ("0x1G", false),
+            (".5", true),
+            ("+.5", true),
+            ("-.5", true),
+            ("5.", true),
+            ("+5.", true),
+            ("-5.", true),
+            ("+7", true),
+            ("+1.5", true),
+            ("-7", false),
+            ("7", false),
+            ("+-1", false),
+            ("++1", false),
+            ("00.", false),
+            ("0.", true),
+            (".", false),
+            ("+", false),
+            ("-", false),
+            ("", false),
+            ("Infinity", false),
+            ("-Infinity", false),
+            ("NaN", false),
+            ("true", false),
+            ("hello", false),
+        ] {
+            assert_eq!(is_json5_number(text), want, "{text:?}");
+        }
+    }
 
     #[test]
     fn round_trips_json_documents_byte_stably() {

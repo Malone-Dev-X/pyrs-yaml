@@ -18,6 +18,18 @@ status: new
 
 #### パフォーマンス
 
+- **JSON5 直接リーダーが特殊空白を全部受け入れ単一入口へ集約、ライターは数値でないスカラーを
+  先頭バイトで除外** —— `skip_ws` が 25 個すべての JSON5 空白コードポイントを正確な UTF-8
+  バイト列で照合するようになりました（ASCII VT、NEL を除く非 ASCII `White_Space` 18 個、
+  U+FEFF）。`//` は相変わらず LF/CR のみで終端し、U+0085 と U+001C..=U+001F は文書全体で AST
+  へフォールバックします。`load_json5` は重複する厳格 JSON の事前探索を外し `json5_fast` を
+  唯一の直接入口とし、`is_json5_number` は先頭バイトで数値以外のスカラーを拒否します。同一
+  セッションの 9 バッチ対比（`ROUNDS=9`、`TARGET_SECONDS=0.1`）で、命令数は
+  `load_json5_medium` が 0.81%、`to_json5_medium` が 1.66% 減り、`to_json_medium` /
+  `to_jsonc_medium` は変化しませんでした。実時間対比では `unicode_values` の読み取りが強制
+  AST の 4.33x・`pyjson5` の 1.11x、`medium_120` のコンパクト書き込みが `to_json` の 1.10x
+  でした。値は同一セッション内の比であり、絶対時刻ではありません。
+
 - **JSON5 直接リーダーが UTF-8 本文・Unicode キー・`\u` エスケープに対応** —— `load_json5`
   は UTF-8 文字列本文、Unicode 識別子キー、`\uXXXX` エスケープ（サロゲートペアを含む）を
   バイトスキャナーで直接解決し、大きな文書では繰り返されるメンバー名文字列を再利用します。

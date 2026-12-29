@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Same-session paired measurement of `load_json5`'s direct route against its AST fallback.
+"""Same-session paired measurement of `load_json5`'s direct route and the JSON5 writers.
 
 The fixtures and the protocol come from `scripts/bench_snapshot.py`: nine batches, a 0.1 s
-target per batch, fastest batch reported in microseconds. Each fixture is measured three ways
-in one process so a clock drift between runs cannot be mistaken for a code change:
+target per batch, fastest batch reported in microseconds. Each fixture is measured in one
+process so a clock drift between runs cannot be mistaken for a code change:
 
 - `direct`: unmodified document through `pyrs_yaml.load_json5`.
 - `forced_ast`: the same document with a member carrying a line continuation (`\\` + LF),
@@ -13,11 +13,18 @@ in one process so a clock drift between runs cannot be mistaken for a code chang
 
 The reported ratios (forced_ast / direct, pyjson5 / direct) are the claim, not the absolute
 microsecond clocks. Only top-level object fixtures take the forced-AST column.
+
+A second pair of tables prices writing from one Python object (`obj = load_json5(doc)`):
+`pyrs`'s writers take `parse(from_dict(obj))` (its native AST), while `json.dumps`,
+`pyjson5.dumps` and `orjson.dumps` take `obj` directly. These columns are local diagnosis
+only — the snapshot's `unpublished_writers` record remains unchanged. `pyjson5.dumps`
+ignores keyword arguments, so its pretty column is the same compact output.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -25,6 +32,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import pyrs_yaml  # noqa: E402
+
+try:
+    import orjson
+except ImportError:  # pragma: no cover - platform without a wheel
+    orjson = None
 
 try:
     import pyjson5
@@ -101,6 +113,64 @@ def main() -> None:
             f"{t_direct:10.3f} {t_forced:11.3f} {t_forced / t_direct:10.2f}x "
             f"{t_pyjson5:10.3f} {t_pyjson5 / t_direct:10.2f}x  {same}/{pyj_same}"
         )
+
+    for indent in (0, 2):
+        print()
+        print(f"writers (indent={indent}, same Python object -> node/AST for pyrs):")
+        header = (
+            f"{'fixture':16} {'bytes':>6} {'to_json5':>10} {'to_json':>10} "
+            f"{'json.dumps':>11} {'pyjson5.dumps':>14} {'orjson':>10} "
+            f"{'j5/json':>9} {'orj/j5':>9}  same"
+        )
+        print(header)
+        print("-" * len(header))
+        if args.only and not any(label in args.only for label, _ in fixtures()):
+            continue
+        for label, doc in fixtures():
+            if args.only and label not in args.only:
+                continue
+            obj = pyrs_yaml.load_json5(doc)
+            node = pyrs_yaml.parse(pyrs_yaml.from_dict(obj))
+            compact = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+            pretty_json = json.dumps(obj, ensure_ascii=False, indent=2)
+            expected = compact if indent == 0 else pretty_json
+            out_j5 = node.to_json5(indent=indent)
+            out_j = node.to_json(indent=indent)
+            out_pyjson5 = pyjson5.dumps(obj) if pyjson5 is not None else ""
+            out_orjson = (
+                orjson.dumps(obj, option=orjson.OPT_INDENT_2 if indent else 0).decode("utf-8")
+                if orjson is not None
+                else ""
+            )
+            assert json.loads(out_j5) == obj, f"{label} to_json5 object mismatch"
+            assert json.loads(out_j) == obj, f"{label} to_json object mismatch"
+            same = (
+                json.loads(out_pyjson5) == obj
+                and (not out_orjson or json.loads(out_orjson) == obj)
+                and (indent == 0 or out_j5 == expected)
+            )
+            t_j5 = measure(lambda node=node, indent=indent: node.to_json5(indent=indent))
+            t_j = measure(lambda node=node, indent=indent: node.to_json(indent=indent))
+            t_json = measure(
+                lambda obj=obj, indent=indent: json.dumps(
+                    obj,
+                    ensure_ascii=False,
+                    separators=(",", ":") if indent == 0 else None,
+                    indent=2 if indent else None,
+                )
+            )
+            t_pyj = measure(lambda obj=obj: pyjson5.dumps(obj)) if pyjson5 is not None else float("nan")
+            t_orj = (
+                measure(lambda obj=obj, indent=indent: orjson.dumps(obj, option=orjson.OPT_INDENT_2 if indent else 0))
+                if orjson is not None
+                else float("nan")
+            )
+            print(
+                f"{label:16} {len(doc.encode('utf-8')):6} "
+                f"{t_j5:10.3f} {t_j:10.3f} {t_json:11.3f} "
+                f"{t_pyj:14.3f} {t_orj:10.3f} "
+                f"{t_j5 / t_j:8.2f}x {t_orj / t_j5:8.2f}x  {same}"
+            )
 
 
 if __name__ == "__main__":

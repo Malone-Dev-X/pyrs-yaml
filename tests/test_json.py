@@ -1012,3 +1012,35 @@ class TestDuplicateKeyDiagnostics:
         exc = exc_info.value
         assert exc.path == "$.outer.a"
         assert (exc.line, exc.col) == (0, 28)
+
+
+class TestJson5WhitespaceBoundary:
+    """N7: the 19 JSON5-only whitespace code points stay illegal in strict JSON/JSONC."""
+
+    NON_ASCII_JSON5_WS = tuple(
+        chr(cp)
+        for cp in (
+            0xA0,
+            0x1680,
+            *range(0x2000, 0x200B),
+            0x2028,
+            0x2029,
+            0x202F,
+            0x205F,
+            0x3000,
+            0xFEFF,
+        )
+    )
+    EXOTIC_WS = (*NON_ASCII_JSON5_WS, chr(0x0B), chr(0x0C))
+
+    @pytest.mark.parametrize("loader", [pyrs_yaml.load_json, pyrs_yaml.load_jsonc])
+    @pytest.mark.parametrize("ws", EXOTIC_WS)
+    def test_strict_dialects_reject_every_exotic_whitespace(self, loader, ws):
+        assert len(self.EXOTIC_WS) == 21
+        for doc in ("{" + ws + '"a": 1}', '{"a": 1' + ws + "}", ws + '{"a": 1}'):
+            with pytest.raises(pyrs_yaml.YamlParseError):
+                loader(doc)
+
+    @pytest.mark.parametrize("ws", EXOTIC_WS)
+    def test_json5_accepts_the_same_code_points(self, ws):
+        assert pyrs_yaml.load_json5("{" + ws + "a: 1" + ws + "}") == {"a": 1}
