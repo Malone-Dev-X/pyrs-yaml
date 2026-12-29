@@ -46,6 +46,14 @@ status: new
   `python_version` 마커가 없으며, 잠금 해석 버전이 상한을 만족하는지 확인한다.
   한쪽 표면만 상한을 바꿔 Publish와 PR 사이의 권위 표류가 다시 열리지 않는다.
 
+- **첫 crate를 형제 `src/tests.rs` 배치로 이전** ——
+  `crates/pyrs-direct-gate/src/lib.rs`는 `#[cfg(test)] mod tests;`만 선언하고 단일
+  단위 테스트는 내용 그대로 `crates/pyrs-direct-gate/src/tests.rs`에 두었다.
+  `no_std` crate 루트의 `extern crate std`와 `super::*` 비공개 접근은 그대로이며,
+  `.ci/crate-layout-exemptions.json`에서 해당 항목을 삭제해 상속 면제가 48건에서
+  47건으로 단조 감소했다. `scripts/check_crate_layout.py`와 해당 crate의 테스트·clippy가
+  통과한다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

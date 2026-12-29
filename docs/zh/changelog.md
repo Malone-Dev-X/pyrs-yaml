@@ -43,6 +43,13 @@ status: new
   `python_version` 标记，且锁中每个解析版本都满足上界；单侧改动上界不会再打开
   发布与 PR 之间的权威漂移窗口。
 
+- **首个 crate 迁移至兄弟 `src/tests.rs` 布局** ——
+  `crates/pyrs-direct-gate/src/lib.rs` 仅保留 `#[cfg(test)] mod tests;` 声明，唯一的
+  单元测试原样移至 `crates/pyrs-direct-gate/src/tests.rs`，保持 `no_std` crate 根的
+  `extern crate std` 与 `super::*` 私有访问语义不变。同步从
+  `.ci/crate-layout-exemptions.json` 删除对应条目，存量豁免由 48 处单调收缩至 47 处；
+  `scripts/check_crate_layout.py` 及该 crate 的测试、clippy 均通过。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

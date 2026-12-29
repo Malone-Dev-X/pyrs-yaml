@@ -35,6 +35,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `python_version` marker, and that every resolved lock version satisfies its cap. A cap edited
   on only one declaration surface can no longer reopen the publish-versus-PR drift window.
 
+- **First crate migrates to the sibling `src/tests.rs` layout** —
+  `crates/pyrs-direct-gate/src/lib.rs` now declares only `#[cfg(test)] mod tests;`, with its
+  single unit test moved unchanged to `crates/pyrs-direct-gate/src/tests.rs`. The `no_std`
+  crate-root `extern crate std` and `super::*` private access are preserved. Removing the
+  matching `.ci/crate-layout-exemptions.json` entry shrinks the inherited set from 48 to 47;
+  `scripts/check_crate_layout.py` and the crate's test and clippy checks pass.
+
 ## [v0.20.5] — 2026-12-29
 
 <details markdown="1">

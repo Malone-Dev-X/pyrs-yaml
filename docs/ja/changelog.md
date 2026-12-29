@@ -46,6 +46,13 @@ status: new
   `python_version` マーカーを含まず、ロック済み版が上限を満たすことを確認する。
   片面だけの上限変更で Publish と PR の間の権威漂移が再開することはない。
 
+- **最初の crate を兄弟 `src/tests.rs` 配置へ移行** ——
+  `crates/pyrs-direct-gate/src/lib.rs` は `#[cfg(test)] mod tests;` のみを宣言し、単一の
+  ユニットテストは内容を変えずに `crates/pyrs-direct-gate/src/tests.rs` へ置いた。
+  `no_std` クレートルートの `extern crate std` と `super::*` による非公開アクセスは不変。
+  `.ci/crate-layout-exemptions.json` から該当項目を削除し、継承免除は 48 件から 47 件へ
+  単調に減少した。`scripts/check_crate_layout.py` と同 crate のテスト・clippy は通過する。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

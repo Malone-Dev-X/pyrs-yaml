@@ -17126,3 +17126,17 @@ version satisfying its cap; unreadable or unsupported inputs refuse with exit 2.
 gate stdlib-only and shape-bounded (`>=A,<B`) rather than adding a `packaging` runtime dependency to
 the hook; patch-level drift within an allowed band remains a documented residual, closed only by
 changing the Publish wheel legs to install from `uv.lock` in a separate decision.
+
+### (qa) Migrate the first crate's inline unit tests to a sibling tests.rs (2026-12-30)
+
+Pilot of the uniform `crates/*` layout gate from (py): `crates/pyrs-direct-gate/src/lib.rs`
+carried a 16-line `#[cfg(test)] mod tests { ... }` body with one test,
+`filters_keep_innocuous_ampersands_and_real_single_document_ends`, calling three public
+predicates via `use super::*`. The crate is `#![no_std]` and declares
+`#[cfg(test)] extern crate std;` at the crate root so the host test harness can link; that
+declaration stays in `lib.rs`, and no `std` import is needed in the sibling module. Decision:
+dedent the test body verbatim into `crates/pyrs-direct-gate/src/tests.rs`, leave only
+`#[cfg(test)] mod tests;` in `lib.rs`, and delete the file's entry from
+`.ci/crate-layout-exemptions.json` (48 -> 47 inherited exemptions, monotone shrink). No test
+code, predicate, feature or behaviour changed; `cargo test -p pyrs-direct-gate`,
+`cargo clippy -p pyrs-direct-gate --all-targets` and `scripts/check_crate_layout.py` pass.

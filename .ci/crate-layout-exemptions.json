@@ -5,7 +5,6 @@
     "crates/pyrs-csv/src/error.rs",
     "crates/pyrs-csv/src/parser.rs",
     "crates/pyrs-csv/src/writer.rs",
-    "crates/pyrs-direct-gate/src/lib.rs",
     "crates/pyrs-event/src/lib.rs",
     "crates/pyrs-ini/src/error.rs",
     "crates/pyrs-ini/src/reader.rs",
