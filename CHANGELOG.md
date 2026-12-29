@@ -7,16 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.20.5] — 2026-12-29
+
+<details markdown="1">
+<summary>JSON5 exotic whitespace · first-byte writer prune · dual direct entry</summary>
+<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
+
 ### Performance
 
-- **JSON5 direct reader accepts all exotic whitespace and uses one entry point; writer prunes
-  non-numeric scalars earlier** — `skip_ws` now matches all 25 JSON5 whitespace code points by
-  exact UTF-8 byte sequences (ASCII VT plus the 18 non-ASCII `White_Space` minus NEL, and U+FEFF),
-  while `//` still ends only at LF/CR and U+0085 / U+001C..=U+001F still bail to the AST;
-  `load_json5` drops the redundant strict-JSON probe so `json5_fast` is its single direct entry,
-  and `is_json5_number` rejects non-numeric scalars on the first byte. In one same-session
-  nine-batch pairing (`ROUNDS=9`, `TARGET_SECONDS=0.1`), counted instructions fell 0.81% on
-  `load_json5_medium` and 1.66% on `to_json5_medium` with `to_json_medium` / `to_jsonc_medium`
+- **JSON5 direct reader accepts all exotic whitespace and prunes non-numeric scalars earlier** —
+  `skip_ws` now matches all 25 JSON5 whitespace code points by exact UTF-8 byte sequences (ASCII
+  VT plus the 18 non-ASCII `White_Space` minus NEL, and U+FEFF), while `//` still ends only at
+  LF/CR and U+0085 / U+001C..=U+001F still bail to the AST; `json_fast` remains the first probe
+  before `json5_fast` and the AST, and `is_json5_number` rejects non-numeric scalars on the first
+  byte. In one same-session nine-batch pairing (`ROUNDS=9`, `TARGET_SECONDS=0.1`), counted
+  instructions rose 0.37% on `load_json5_medium` (59,558,563 → 59,780,533, within the 0.5%
+  tolerance) and fell 1.66% on `to_json5_medium` with `to_json_medium` / `to_jsonc_medium`
   unchanged; on the wall-clock pairing `unicode_values` read gave 4.33x forced-AST and 1.11x
   `pyjson5`, and `medium_120` compact write gave 1.10x `to_json`. Ratios are same-session
   comparisons, not absolute clocks.
@@ -38,6 +44,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   re-reads an unsettled snapshot a bounded number of times, and hands a `BEHIND` branch to the
   existing rebase recovery instead of refusing it; a measured `CONFLICTING` status, every other
   safety rule, and the rebased head's required check still apply.
+
+</details>
 
 ## [v0.20.4] — 2026-12-28
 

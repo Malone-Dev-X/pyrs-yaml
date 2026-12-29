@@ -50,10 +50,13 @@ the same hub. `pyq` exposes the same matrix without Python.
 **Upgrading:** from v0.20.0/v0.20.1, check the v0.20.1 BREAKING `pyq --input json` migration and
 the v0.20.3 layered C0/C1/C2 INI/XML round-trip contract in `CHANGELOG.md`. v0.20.4 corrects the
 PyPI summary that still called INI/XML read-only and adds `pyrs_yaml.from_ini` plus
-`YamlDocument.to_csv` / `to_ini` / `to_xml`.
+`YamlDocument.to_csv` / `to_ini` / `to_xml`. v0.20.5 is a zero-breaking patch over v0.20.4: no
+public API or CLI surface changed, only JSON5 reader/writer hot paths and a dependency-auto-merge
+CI fix.
 
 | Version | Date | Changelog |
 |---------|------|-----------|
+| v0.20.5 | 2026-12-29 | [CHANGELOG.md §[0.20.5]](CHANGELOG.md#v0205--2026-12-29) |
 | v0.20.4 | 2026-12-28 | [CHANGELOG.md §[0.20.4]](CHANGELOG.md#v0204--2026-12-28) |
 | v0.20.3 | 2026-12-25 | [CHANGELOG.md §[0.20.3]](CHANGELOG.md#v0203--2026-12-25) |
 | v0.20.2 | 2026-12-15 | [CHANGELOG.md §[0.20.2]](CHANGELOG.md#v0202--2026-12-15) |
@@ -143,7 +146,7 @@ is why it is absent from the table a reader uses to find one.
 
 ## Planned
 
-No scope is open for v0.20.5. A milestone scope is written at a milestone review; when it ships,
+No scope is open for v0.20.6. A milestone scope is written at a milestone review; when it ships,
 its entries move to `CHANGELOG.md` and its table to the ledger. Only an undecided choice with a
 live trigger belongs here.
 
