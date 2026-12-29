@@ -11,13 +11,18 @@ hypothesis>=6.113.0
 # source's own explicit keys lose to the inherited merge, a data-losing shape this engine follows
 # 6.0.3 on. Excluded until upstream rules on it; re-evaluate on that verdict, or if the engine
 # adopts a deliberate divergence.
-PyYAML>=6.0,!=6.0.4
-ruamel-yaml>=0.18.16
+# Every upper bound below follows the highest version `uv.lock` resolves across Python bands: the
+# PR matrix installs from the lock while Publish wheel legs resolve this file live from PyPI, so an
+# unbounded reference authority can change between a green PR and the tag (measured: json5 0.18.0
+# on publish run 52434567939). Bands are expressed by version specifier alone, with no
+# `python_version` marker, so every leg keeps the same reference authority.
+PyYAML>=6.0,<6.0.4
+ruamel-yaml>=0.18.16,<0.20
 # The TOML and JSON5 writer suites judge those formats by parsers this repository does not own, and they
 # import them at module scope on purpose: a skipped authority is the failure mode, not a fallback. The
 # v0.18.2 tag found out the only file the wheel legs install did not name them, so five legs reddened at
 # collection before any wheel uploaded. scripts/check_wheel_requirements.py guards the pairing.
-tomlkit>=0.12
+tomlkit>=0.12,<0.16
 # The JSON5 spec table and cross-library suite judge this engine against the pure-Python `json5`
 # reader live at test time and import it at module scope. v0.20.5's publish run 52434567939
 # resolved the freshly uploaded 0.18.0 (2026-12-28T20:57:16Z, after the PR matrix and the tag)
@@ -31,8 +36,9 @@ json5>=0.17.3,<0.18
 # The INI spec table imports this independent reader at module scope on purpose: wheel legs must
 # collect the same authority table the PR matrix runs, so a skipped reader cannot pass as coverage.
 iniconfig>=2.1.0,<2.2
-jsonschema>=4.25.1; python_version >= "3.9"
-jsonschema>=4.18.0,<4.25.1; python_version < "3.9"
+# 4.23.0 / 4.25.1 / 4.26.0 are the lock's 3.8 / 3.9 / >=3.10 resolutions;
+# `tests/test_document_validate_suite.py` keys its legacy exclusion set on 4.25.1.
+jsonschema>=4.23.0,<4.27
 # scripts/build-docs.py imports it, and tests/test_scripts_import_on_supported_python.py imports
 # that script on every interpreter that runs the suite; the docs group is not installed here.
 tomli-w>=1.0.0

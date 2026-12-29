@@ -16,6 +16,18 @@ status: new
 
 ### [Unreleased]
 
+#### 修正
+
+- **参照権威の上限を leg マーカーなしでロックファイルへ揃えた** ——
+  `.ci/requirements-test.txt` と `pyproject.toml` の `test` グループで、`PyYAML`（<6.0.4）、
+  `ruamel-yaml`（<0.20）、`tomlkit`（<0.16）、`json5`（<0.18）、
+  `jsonschema`（>=4.23.0,<4.27）を `uv.lock` が Python 帯を横断して解決する最高版に
+  限定した。Publish の wheel leg は軽量な要件ファイルを PyPI から都度解決し、PR 行列は
+  ロックからインストールするため、上限のない参照実装は緑の PR からタグの間に変わり得る
+  （実測：publish run 52434567939 の `json5 0.18.0`、run 45136780406 の `PyYAML 6.0.4`）。
+  `python_version` マーカーは追加せず全 leg が同じ参照権威を保つため Quality Matrix の
+  判定は不変で、解決済みの版・テスト・しきい値も変更していない。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">
