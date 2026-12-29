@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-11-04T16:21:51+00:00",
+  "generated_at": "2026-12-29T07:24:17+00:00",
   "environment": {
     "python": "3.12.16",
-    "platform": "Windows-11-10.0.26220-SP0",
+    "platform": "Windows-11-10.0.26320-SP0",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel"
   },
   "libraries": {
-    "pyrs-yaml": "0.19.0",
+    "pyrs-yaml": "0.20.5",
     "PyYAML": "6.0.3",
     "ruamel.yaml": "0.19.1",
     "yaml-rs": "0.1.6",
@@ -43,71 +43,71 @@
       "operations": {
         "parse": {
           "small": {
-            "pyrs-yaml": 5.278,
-            "PyYAML": 143.974,
-            "ruamel.yaml": 337.814,
-            "yaml-rs": 1.887,
-            "ryaml": 5.356
+            "pyrs-yaml": 5.216,
+            "PyYAML": 139.649,
+            "ruamel.yaml": 313.135,
+            "yaml-rs": 1.907,
+            "ryaml": 5.52
           },
           "medium": {
-            "pyrs-yaml": 24.953,
-            "PyYAML": 993.998,
-            "ruamel.yaml": 2218.6,
-            "yaml-rs": 10.017,
-            "ryaml": 30.778
+            "pyrs-yaml": 26.77,
+            "PyYAML": 949.693,
+            "ruamel.yaml": 2097.064,
+            "yaml-rs": 10.166,
+            "ryaml": 29.254
           },
           "large": {
-            "pyrs-yaml": 68.907,
-            "PyYAML": 2346.503,
-            "ruamel.yaml": 5533.952,
-            "yaml-rs": 26.345,
-            "ryaml": 74.005
+            "pyrs-yaml": 69.494,
+            "PyYAML": 2216.157,
+            "ruamel.yaml": 5427.935,
+            "yaml-rs": 25.307,
+            "ryaml": 72.244
           }
         },
         "serialize": {
           "small": {
-            "pyrs-yaml": 0.284,
-            "PyYAML": 88.299,
-            "ruamel.yaml": 220.434,
-            "yaml-rs": 0.906,
-            "ryaml": 3.582
+            "pyrs-yaml": 0.277,
+            "PyYAML": 92.268,
+            "ruamel.yaml": 194.786,
+            "yaml-rs": 0.874,
+            "ryaml": 2.893
           },
           "medium": {
-            "pyrs-yaml": 1.425,
-            "PyYAML": 450.492,
-            "ruamel.yaml": 1265.183,
-            "yaml-rs": 5.868,
-            "ryaml": 15.473
+            "pyrs-yaml": 1.321,
+            "PyYAML": 496.765,
+            "ruamel.yaml": 1105.107,
+            "yaml-rs": 5.557,
+            "ryaml": 16.587
           },
           "large": {
-            "pyrs-yaml": 4.76,
-            "PyYAML": 1314.083,
-            "ruamel.yaml": 3016.193,
-            "yaml-rs": 15.989,
-            "ryaml": 42.02
+            "pyrs-yaml": 5.098,
+            "PyYAML": 1350.1,
+            "ruamel.yaml": 3059.4,
+            "yaml-rs": 16.056,
+            "ryaml": 45.88
           }
         },
         "roundtrip": {
           "small": {
-            "pyrs-yaml": 5.628,
-            "PyYAML": 252.47,
-            "ruamel.yaml": 567.252,
-            "yaml-rs": 2.811,
-            "ryaml": 10.118
+            "pyrs-yaml": 6.144,
+            "PyYAML": 234.719,
+            "ruamel.yaml": 610.454,
+            "yaml-rs": 2.953,
+            "ryaml": 10.267
           },
           "medium": {
-            "pyrs-yaml": 26.373,
-            "PyYAML": 1329.162,
-            "ruamel.yaml": 3565.026,
-            "yaml-rs": 16.858,
-            "ryaml": 48.291
+            "pyrs-yaml": 27.713,
+            "PyYAML": 1391.544,
+            "ruamel.yaml": 3480.812,
+            "yaml-rs": 17.397,
+            "ryaml": 44.984
           },
           "large": {
-            "pyrs-yaml": 76.632,
-            "PyYAML": 3887.8,
-            "ruamel.yaml": 8211.542,
-            "yaml-rs": 46.976,
-            "ryaml": 118.191
+            "pyrs-yaml": 77.96,
+            "PyYAML": 3800.534,
+            "ruamel.yaml": 9003.118,
+            "yaml-rs": 46.035,
+            "ryaml": 121.839
           }
         }
       }
@@ -128,14 +128,14 @@
       "operations": {
         "parse": {
           "config": {
-            "pyrs-yaml": 0.565,
-            "json": 1.314,
-            "orjson": 0.433
+            "pyrs-yaml": 0.569,
+            "json": 1.261,
+            "orjson": 0.463
           },
           "large": {
-            "pyrs-yaml": 6.666,
-            "json": 9.427,
-            "orjson": 4.665
+            "pyrs-yaml": 7.055,
+            "json": 9.206,
+            "orjson": 4.405
           }
         }
       }
@@ -156,14 +156,14 @@
       "operations": {
         "parse": {
           "hot": {
-            "pyrs-yaml": 25.607,
-            "tomllib": 204.102,
-            "rtoml": 18.244
+            "pyrs-yaml": 29.494,
+            "tomllib": 176.096,
+            "rtoml": 19.663
           },
           "config": {
-            "pyrs-yaml": 40.71,
-            "tomllib": 360.584,
-            "rtoml": 29.541
+            "pyrs-yaml": 41.069,
+            "tomllib": 361.929,
+            "rtoml": 29.061
           }
         }
       }
@@ -180,8 +180,8 @@
       "operations": {
         "parse": {
           "config": {
-            "pyrs-yaml": 1.887,
-            "pyjson5": 0.649
+            "pyrs-yaml": 0.436,
+            "pyjson5": 0.673
           }
         }
       }

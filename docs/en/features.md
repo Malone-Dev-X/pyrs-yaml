@@ -29,18 +29,18 @@ Unlike PyYAML, pyrs-yaml **preserves all formatting and metadata**:
 
 !!! note "Benchmark environment"
     CodSpeed CI runs in simulation mode (instruction counts, not wall-clock time). The figures
-    below are batch-timed wall-clock readings recorded on 2026-11-04 by
+    below are batch-timed wall-clock readings recorded on 2026-12-29 by
     `scripts/bench_snapshot.py`; relative speedups are indicative and vary with interpreter,
     hardware, and document.
 
-Rust backend delivers **27–40× faster parsing and 276–316× faster serialization** over PyYAML:
+Rust backend delivers **27–35× faster parsing and 265–376× faster serialization** over PyYAML:
 
 <!-- bench: layout=operations format=yaml operation=parse,serialize,roundtrip size=large -->
 | Operation | pyrs-yaml | PyYAML |
 |-----------|-----------|--------|
-| Parse (large) | 69 µs | 2.3 ms |
-| Serialize (large) | 4.8 µs | 1.3 ms |
-| Round-trip | 77 µs | 3.9 ms |
+| Parse (large) | 69 µs | 2.2 ms |
+| Serialize (large) | 5.1 µs | 1.4 ms |
+| Round-trip | 78 µs | 3.8 ms |
 
 ### Custom AST
 

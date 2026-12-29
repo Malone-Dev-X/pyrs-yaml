@@ -43,7 +43,7 @@ yaml_str = yaml.safe_dump(data)
 | 機能 | PyYAML | pyrs-yaml |
 |------|--------|-----------|
 | 往復保存 | :material-close: コメント/アンカーを失う | :material-check: すべて保持 |
-| パフォーマンス | ベースライン | **解析で 27–40 倍、シリアライズで 276–316 倍高速** |
+| パフォーマンス | ベースライン | **解析で 27–35 倍、シリアライズで 265–376 倍高速** |
 | 型ヒント | 部分的 | :material-check: 完全な `.pyi` スタブ |
 | ABI3 wheel | 該当なし | :material-check: すべての Python バージョンに対応 |
 | i18n エラー | :material-close: 英語のみ | :material-check: 英語 + 中国語 |

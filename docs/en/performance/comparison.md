@@ -19,32 +19,32 @@ pyrs-yaml compared against the two most popular Python YAML libraries, and again
 | Library | Time | Speedup |
 |---------|------|---------|
 | **pyrs-yaml** | 69 µs | — |
-| PyYAML | 2.3 ms | 34× slower |
-| ruamel.yaml | 5.5 ms | 80× slower |
-| yaml-rs | 26 µs | 2.6× faster |
-| ryaml | 74 µs | 1.1× slower |
+| PyYAML | 2.2 ms | 32× slower |
+| ruamel.yaml | 5.4 ms | 78× slower |
+| yaml-rs | 25 µs | 2.7× faster |
+| ryaml | 72 µs | 1.0× slower |
 
 #### Serialize Speed (Large YAML, ~2 KB)
 
 <!-- bench: layout=libraries format=yaml operation=serialize size=large -->
 | Library | Time | Speedup |
 |---------|------|---------|
-| **pyrs-yaml** | 4.8 µs | — |
-| PyYAML | 1.3 ms | 276× slower |
-| ruamel.yaml | 3.0 ms | 634× slower |
-| yaml-rs | 16 µs | 3.4× slower |
-| ryaml | 42 µs | 8.8× slower |
+| **pyrs-yaml** | 5.1 µs | — |
+| PyYAML | 1.4 ms | 265× slower |
+| ruamel.yaml | 3.1 ms | 600× slower |
+| yaml-rs | 16 µs | 3.1× slower |
+| ryaml | 46 µs | 9.0× slower |
 
 #### Round-Trip Speed (Large YAML, ~2 KB)
 
 <!-- bench: layout=libraries format=yaml operation=roundtrip size=large -->
 | Library | Time | Speedup |
 |---------|------|---------|
-| **pyrs-yaml** | 77 µs | — |
-| PyYAML | 3.9 ms | 51× slower |
-| ruamel.yaml | 8.2 ms | 107× slower |
-| yaml-rs | 47 µs | 1.6× faster |
-| ryaml | 118 µs | 1.5× slower |
+| **pyrs-yaml** | 78 µs | — |
+| PyYAML | 3.8 ms | 49× slower |
+| ruamel.yaml | 9.0 ms | 115× slower |
+| yaml-rs | 46 µs | 1.7× faster |
+| ryaml | 122 µs | 1.6× slower |
 
 ### Trade-off vs. native-object Rust parsers
 
@@ -54,8 +54,8 @@ compared against Rust parsers that deserialize straight to plain Python
 objects and do **not** offer round-trip editing — `yaml-rs` in the tables
 above — the picture is split:
 
-- **Serialize:** pyrs-yaml wins by about 3.2–4.1× on the same fixtures (see the tables above).
-- **Eager parse into a `YamlDocument`:** pyrs-yaml is about 2.5× slower than
+- **Serialize:** pyrs-yaml wins by about 3.1–4.2× on the same fixtures (see the tables above).
+- **Eager parse into a `YamlDocument`:** pyrs-yaml is about 2.7× slower than
   `yaml-rs`, because it builds the richer round-trip structure `yaml-rs`
   never produces. This is a deliberate design trade — the extra work is what
   buys comment/anchor/order preservation, not a regression to optimize away.
@@ -63,8 +63,8 @@ above — the picture is split:
 Choose a native-only parser like `yaml-rs` when you only ever *read* YAML,
 need the last microsecond on parse, and never need to write changes back
 preserving the original formatting. Choose pyrs-yaml when round-trip
-fidelity matters — and note that even then it parses 27–40× faster than
-PyYAML and serializes 276–316× faster.
+fidelity matters — and note that even then it parses 27–35× faster than
+PyYAML and serializes 265–376× faster.
 
 ### Feature Comparison
 
@@ -92,7 +92,7 @@ PyYAML and serializes 276–316× faster.
 #### Choose pyrs-yaml when
 
 !!! success "Recommended for most use cases"
-    - **Performance matters** — 27–40× faster parsing and 276–316× faster serialization than PyYAML
+    - **Performance matters** — 27–35× faster parsing and 265–376× faster serialization than PyYAML
     - **Round-trip preservation is critical** — preserves comments, anchors, tags
     - **You want PyYAML compatibility** — drop-in replacement API
     - **You need type hints** — full `.pyi` stubs

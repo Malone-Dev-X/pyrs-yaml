@@ -25,18 +25,18 @@ pyrs-yaml 旨在成为 PyYAML 的**直接替代品**，同时添加 PyYAML 缺�
 - **流式/块式格式** — 保留 `[]`/`{}` 与块式风格
 
 !!! note "基准测试环境"
-    CodSpeed CI 以模拟模式运行（统计指令数而非墙钟时间）。下表的数字由 `scripts/bench_snapshot.py` 于 2026-11-04 分批计时记录；相对加速比仅供参考，会随解释器、硬件和文档变化。
+    CodSpeed CI 以模拟模式运行（统计指令数而非墙钟时间）。下表的数字由 `scripts/bench_snapshot.py` 于 2026-12-29 分批计时记录；相对加速比仅供参考，会随解释器、硬件和文档变化。
 
 ## 性能
 
-Rust 后端比 PyYAML 解析快 **27–40 倍**、序列化快 **276–316 倍**：
+Rust 后端比 PyYAML 解析快 **27–35 倍**、序列化快 **265–376 倍**：
 
 <!-- bench: layout=operations format=yaml operation=parse,serialize,roundtrip size=large -->
 | Operation | pyrs-yaml | PyYAML |
 |-----------|-----------|--------|
-| Parse (large) | 69 µs | 2.3 ms |
-| Serialize (large) | 4.8 µs | 1.3 ms |
-| Round-trip | 77 µs | 3.9 ms |
+| Parse (large) | 69 µs | 2.2 ms |
+| Serialize (large) | 5.1 µs | 1.4 ms |
+| Round-trip | 78 µs | 3.8 ms |
 
 ## 自定义 AST
 
