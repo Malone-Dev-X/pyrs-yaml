@@ -77,6 +77,32 @@ jobs:
         run: git ls-files --error-unmatch python/pyrs_yaml/pyrs_yaml.pyi
       - name: Assert py.typed exists in source
         run: test -f python/pyrs_yaml/py.typed
+      # Soft by design: the public wall-clock tables are rendered from `.ci/perf-snapshot.json`,
+      # which records the machine and library versions it measured. Auto-rewriting it on a version
+      # bump would erase those conditions and let a perf PR grade its own work, so this only
+      # surfaces the gap on release PRs. The owner decides whether to re-measure in a separate
+      # PR or record why the older numbers still describe the release.
+      - name: Warn when the performance snapshot names an older version
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          manifest = Path("crates/pyrs-yaml/Cargo.toml").read_text(encoding="utf-8")
+          crate_version = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M).group(1)
+          snapshot = json.loads(Path(".ci/perf-snapshot.json").read_text(encoding="utf-8"))
+          measured_version = snapshot["libraries"]["pyrs-yaml"]
+          if measured_version != crate_version:
+              print(
+                  f"::warning::.ci/perf-snapshot.json was measured on pyrs-yaml {measured_version}, "
+                  f"but crates/pyrs-yaml/Cargo.toml is {crate_version}. Before releasing, either "
+                  "re-measure with `scripts/bench_snapshot.py --update --docs` in a dedicated PR "
+                  "or record why the existing snapshot still applies."
+              )
+          else:
+              print(f"Performance snapshot matches pyrs-yaml {crate_version}")
+          PY
 
   # The three assertions above only prove the committed stub *exists* and is
   # tracked; they cannot notice it drifting behind the binding, which is how a
