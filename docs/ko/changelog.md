@@ -18,6 +18,16 @@ status: new
 
 #### 수정
 
+- **crate 디렉터리 통합 규칙을 게이트로 강제** —— `AGENTS.md`에 `crates/*` 표준 배치
+  (`src/` 형제 단위 테스트 모듈과 순수 로직 파일, 선택적 `tests/`, `examples/`,
+  `benches/`는 최상위 `.rs`만 허용하고 빈 디렉터리 금지)를 기록하고
+  `scripts/check_crate_layout.py`와 prek 훅으로 검증한다. 기존 인라인 `mod tests`
+  48곳(약 1.84만 줄)은 `.ci/crate-layout-exemptions.json`에 등록해 일괄 이전 없이
+  새 위반을 즉시 거부하며, 이전한 파일은 해당 항목을 삭제한다. 빈 디렉터리
+  `crates/pyrs-toml/examples/`와 `crates/pyrs-yaml-core/src/shared/`를 제거했다.
+
+#### 수정
+
 - **참조 권위의 상한을 leg 마커 없이 잠금 파일과 일치시킴** ——
   `.ci/requirements-test.txt`와 `pyproject.toml`의 `test` 그룹에서 `PyYAML`(<6.0.4),
   `ruamel-yaml`(<0.20), `tomlkit`(<0.16), `json5`(<0.18),

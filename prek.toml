@@ -406,6 +406,18 @@ pass_filenames = false
 files = "^(pyproject\\.toml|uv\\.lock|\\.ci/counterparty-wheels\\.json|scripts/ci_matrix_plan\\.py|scripts/check_counterparty_caps\\.py|\\.github/workflows/ci\\.yml)$"
 priority = "checks"
 
+# Crate layout is a whole-tree invariant, so it is checked whenever a crate, the checker or its
+# exemption registry moves. Inherited inline `mod tests` bodies stay listed in the registry until
+# migrated; a new one or a stale exemption reddens the hook instead of silently widening the set.
+[[repos.hooks]]
+id = "crate-layout"
+name = "crates follow the uniform src/tests/examples/benches layout"
+language = "system"
+entry = "python scripts/check_crate_layout.py"
+pass_filenames = false
+files = "^(crates/|\\.ci/crate-layout-exemptions\\.json|scripts/check_crate_layout\\.py|AGENTS\\.md)$"
+priority = "checks"
+
 # The ledger's `### (xy)` letters are how a citation resolves. The rule was judged only by the Python
 # tier until a head with one section placed a letter early reddened all twelve `test` legs while this
 # hook's own job stayed green (2026-10-26), so the cheapest gate that can see it now does.

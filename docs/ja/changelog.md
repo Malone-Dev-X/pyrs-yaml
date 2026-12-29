@@ -18,6 +18,17 @@ status: new
 
 #### 修正
 
+- **crate ディレクトリの統一規約をゲート化** —— `AGENTS.md` に `crates/*` の標準配置
+  （`src/` の兄弟ユニットテスト-module と純粋なロジックファイル、任意の
+  `tests/`、`examples/`、`benches/` はトップレベル `.rs` のみで空ディレクトリ禁止）を
+  記録し、`scripts/check_crate_layout.py` と prek フックで検証する。既存のインライン
+  `mod tests` 48 箇所（約 1.84 万行）は `.ci/crate-layout-exemptions.json` に登録し、
+  一括移行なしで新規違反を即座に拒否する；移行済みファイルは登録を削除する。
+  空ディレクトリ `crates/pyrs-toml/examples/` と `crates/pyrs-yaml-core/src/shared/`
+  を削除した。
+
+#### 修正
+
 - **参照権威の上限を leg マーカーなしでロックファイルへ揃えた** ——
   `.ci/requirements-test.txt` と `pyproject.toml` の `test` グループで、`PyYAML`（<6.0.4）、
   `ruamel-yaml`（<0.20）、`tomlkit`（<0.16）、`json5`（<0.18）、

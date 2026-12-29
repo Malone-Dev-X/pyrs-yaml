@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Uniform crate layout is now a checked convention** — `AGENTS.md` records the standard
+  `crates/*` layout (`src/` sibling unit-test modules with pure logic files, top-level `.rs` in
+  optional `tests/`, `examples/` and `benches/`, no empty directories), and
+  `scripts/check_crate_layout.py` enforces it with a prek hook. The 48 inherited inline
+  `mod tests` bodies (~18.4k lines) are registered in `.ci/crate-layout-exemptions.json` so
+  new violations are refused today without a flag-day migration; migrated files remove their
+  entry. Two empty directories (`crates/pyrs-toml/examples/` and
+  `crates/pyrs-yaml-core/src/shared/`) were removed.
+
 - **Reference-authority upper bounds now match the lockfile without adding leg markers** —
   `.ci/requirements-test.txt` and `pyproject.toml`'s `test` group cap `PyYAML` (<6.0.4),
   `ruamel-yaml` (<0.20), `tomlkit` (<0.16), `json5` (<0.18) and `jsonschema` (>=4.23.0,<4.27)

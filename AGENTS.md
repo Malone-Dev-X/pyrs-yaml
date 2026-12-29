@@ -175,6 +175,23 @@ fn parse(yaml: &str, resolve_merges: bool) -> PyResult<YamlDocument> { ... }
 fn parse(yaml: &str) -> PyResult<YamlDocument> { ... }
 ```
 
+### Crate layout
+
+- All `crates/*` crates use one layout: `src/` for library/binary sources; `tests/` for
+  integration tests (top-level `.rs`); `examples/` for examples; `benches/` for benchmarks.
+- Unit tests are sibling modules: `src/tests.rs` at the program root or `src/<dir>/tests.rs`
+  inside a submodule. The test file *is* the module, so logic files stay pure: they contain
+  only `#[cfg(test)] mod tests;` and no inline `mod tests { ... }` body; files without tests
+  declare nothing.
+- Optional directories (`tests/`, `examples/`, `benches/`) exist only when they hold files —
+  never create an empty one.
+- Tests that need access to private fields stay in the `src/` sibling test module, where
+  parent/child nesting preserves private access; moving them to a top-level `tests/`
+  integration crate loses it.
+- `python scripts/check_crate_layout.py` gates new and refactored crates. The inherited
+  inline `mod tests` bodies are listed in `.ci/crate-layout-exemptions.json`; migrating one
+  removes its entry, so the exemption set shrinks monotonically.
+
 ## Testing
 
 - Round-Trip assertion is the primary test pattern
