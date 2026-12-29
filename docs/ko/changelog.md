@@ -16,6 +16,17 @@ status: new
 
 ### [Unreleased]
 
+#### 수정
+
+- **참조 권위의 상한을 Python 대역별로 잠금 파일과 일치시킴** ——
+  `.ci/requirements-test.txt`와 `pyproject.toml`의 `test` 그룹에서 `PyYAML`(<6.0.4),
+  `ruamel-yaml`(3.8 <0.19, 3.9+ <0.20), `tomlkit`(3.8 <0.14, 3.9+ <0.16),
+  `json5`(<0.18), `jsonschema`(대역별 <4.24 / <4.26 / <4.27)를 `uv.lock`이
+  해석하는 버전으로 제한했다. Publish wheel leg은 얇은 요구 파일을 PyPI에서 매번
+  해석하고 PR 행렬은 잠금에서 설치하므로, 상한이 없는 참조 구현은 녹색 PR과 태그
+  사이에 바뀔 수 있다(실측: publish run 52434567939의 `json5 0.18.0`,
+  run 45136780406의 `PyYAML 6.0.4`). 해석된 버전·테스트·임계값은 바뀌지 않았다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

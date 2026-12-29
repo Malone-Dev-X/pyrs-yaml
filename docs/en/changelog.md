@@ -17,6 +17,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Fixed
+
+- **Reference-authority upper bounds now match the lockfile across Python bands** —
+  `.ci/requirements-test.txt` and `pyproject.toml`'s `test` group cap `PyYAML` (<6.0.4),
+  `ruamel-yaml` (<0.19 on 3.8, <0.20 on 3.9+), `tomlkit` (<0.14 on 3.8, <0.16 on 3.9+),
+  `json5` (<0.18) and `jsonschema` (<4.24 / <4.26 / <4.27 by band) to the versions `uv.lock`
+  resolves. Publish wheel legs resolve the thin requirements file live from PyPI while the PR
+  matrix installs from the lock, so an unbounded oracle could change between a green PR and the
+  tag (measured: `json5 0.18.0` on publish run 52434567939, `PyYAML 6.0.4` on run 45136780406).
+  No resolved version, test or threshold changed.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

@@ -18,6 +18,16 @@ status: new
 
 ### [Unreleased]
 
+#### 修复
+
+- **参考权威依赖上界按 Python 版本带与锁文件对齐** ——
+  `.ci/requirements-test.txt` 与 `pyproject.toml` 的 `test` 组将 `PyYAML`（<6.0.4）、
+  `ruamel-yaml`（3.8 <0.19、3.9+ <0.20）、`tomlkit`（3.8 <0.14、3.9+ <0.16）、
+  `json5`（<0.18）和 `jsonschema`（按带 <4.24 / <4.26 / <4.27）限定为 `uv.lock`
+  解析的版本。发布 wheel leg 实时从 PyPI 解析精简依赖文件，PR 矩阵则按锁安装，
+  无上界的参考实现可能在 PR 通过到打标签之间变更（实测：publish run 52434567939
+  的 `json5 0.18.0`、run 45136780406 的 `PyYAML 6.0.4`）。解析版本、测试与阈值均未改动。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">
