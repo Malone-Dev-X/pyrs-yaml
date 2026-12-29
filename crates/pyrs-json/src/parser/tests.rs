@@ -895,7 +895,7 @@ fn json5_combines_all_dialect_axes() {
             // leading comment
             a: 'alpha',
             \"b\": 2, // trailing comment
-    }";
+        }";
     let obj = from_json5(src).unwrap();
     let CustomNode::Mapping { pairs, .. } = &obj else {
         unreachable!()
@@ -940,7 +940,7 @@ fn jsonc_accepts_line_and_block_comments() {
                 3  // trailing on same line, no comma
             ]
             /* footer */
-    }"#;
+        }"#;
     let want = from_json(strict).unwrap();
     let got = from_jsonc(jsonc).unwrap();
     // `want` and `got` differ only in that `strict` never sees the

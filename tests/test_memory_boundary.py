@@ -215,10 +215,10 @@ def test_stream_ownership_chain_survives_iteration_and_close():
 # ── the CI leg cannot quietly stop asking ──────────────────────────────────────────
 
 MIRI_TESTS = {
-    "crates/pyrs-json/src/parser.rs": "a_long_body_ending_or_refusing_at_every_vector_slot_decodes_as_before",
-    "crates/pyrs-json/src/writer.rs": "the_escape_scan_stops_where_the_byte_loop_stops_at_every_offset",
-    "crates/pyrs-toml/src/parser.rs": "every_string_scanner_answers_where_the_byte_scan_would",
-    "crates/pyrs-toml/src/writer.rs": "the_bulk_path_and_the_loop_escape_identically_over_every_byte",
+    "crates/pyrs-json/src/parser/tests.rs": "a_long_body_ending_or_refusing_at_every_vector_slot_decodes_as_before",
+    "crates/pyrs-json/src/writer/tests.rs": "the_escape_scan_stops_where_the_byte_loop_stops_at_every_offset",
+    "crates/pyrs-toml/src/parser/tests.rs": "every_string_scanner_answers_where_the_byte_scan_would",
+    "crates/pyrs-toml/src/writer/tests.rs": "the_bulk_path_and_the_loop_escape_identically_over_every_byte",
 }
 
 
