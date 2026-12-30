@@ -43,6 +43,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   assertion is unchanged (`#[test]` count stays 1,257). `.ci/crate-layout-exemptions.json` is
   now empty (`{"exemptions": []}`), and `scripts/check_crate_layout.py` reports 0 exemptions.
 
+- **Wheel legs now install lock-exact reference-authority pins** —
+  `.ci/requirements-test.txt` ends with `==` pins derived from `uv.lock` for all six authorities
+  (banded by `python_version` where the lock resolves several versions), so a patch-level upstream
+  release cannot replace the measured oracle between a green PR and the tag (measured: `PyYAML
+  6.0.4` on publish run 45136780406). `scripts/check_authority_bounds.py` now verifies both the
+  four-surface caps and the exact pins; no workflow file changed.
+
 ## [v0.20.5] — 2026-12-29
 
 <details markdown="1">

@@ -55,6 +55,13 @@ status: new
   `.ci/crate-layout-exemptions.json`은 `{"exemptions": []}`로 비워졌고
   `scripts/check_crate_layout.py`는 면제 0건을 보고한다.
 
+- **wheel leg이 잠금 파일의 정확한 참조 권위 버전을 설치** ——
+  `.ci/requirements-test.txt` 끝에 `uv.lock`에서 도출한 여섯 권위의 `==` 고정 버전을
+  추가했다(잠금이 Python 대역별로 여러 버전을 해석하면 대역 마커 포함). 이로써 녹색 PR과
+  태그 사이에 상위 patch 릴리스가 측정된 오라클을 대체할 수 없다(실측: publish run
+  45136780406의 `PyYAML 6.0.4`). `scripts/check_authority_bounds.py`가 네 표면의 상한과
+  고정 버전을 모두 검증하며, workflow 파일 변경은 없다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

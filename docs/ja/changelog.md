@@ -54,6 +54,13 @@ status: new
   そのまま（`#[test]` 総数は 1,257 のまま）。`.ci/crate-layout-exemptions.json` は
   `{"exemptions": []}` へ空になり、`scripts/check_crate_layout.py` は免除 0 件を報告する。
 
+- **wheel leg がロックファイルどおりの参照権威をインストールするようになった** ——
+  `.ci/requirements-test.txt` の末尾に、`uv.lock` から導出した六つの権威の `==` 固定版を
+  追加した（ロックが Python 帯ごとに複数版を解決する場合は帯マーカー付き）。これで
+  PR 通過からタグの間に upstream のパッチ版が測定済みオラクルを置き換えられない
+  （実測：publish run 45136780406 の `PyYAML 6.0.4`）。`scripts/check_authority_bounds.py`
+  が四か所の上限と固定版の両方を検証するようになり、workflow ファイルの変更はない。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

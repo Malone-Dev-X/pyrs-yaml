@@ -83,6 +83,23 @@ def test_a_locked_version_outside_the_cap_is_refused(tmp_path):
     assert "violates the declared cap" in result.stderr
 
 
+def test_wheel_leg_pins_must_match_lock_bands_and_caps(tmp_path):
+    ci, pyproject, lock = copy_sources(tmp_path)
+    text = ci.read_text(encoding="utf-8")
+    mutations = (
+        ("PyYAML==6.0.3", "PyYAML==6.0.2"),  # drifted from the locked version
+        ('jsonschema==4.26.0; python_version >= "3.10"\n', ""),  # missing band
+        ("PyYAML==6.0.3", 'PyYAML==6.0.3; python_version >= "3.9"'),  # spurious marker
+        ('ruamel-yaml==0.18.16; python_version < "3.9"', "ruamel-yaml==0.18.16"),  # missing marker
+    )
+    for old, new in mutations:
+        assert old in text
+        ci.write_text(text.replace(old, new), encoding="utf-8")
+        result = run_checker(ci, pyproject, lock)
+        assert result.returncode == 1, f"mutation {old!r} passed: {result.stdout}"
+        ci.write_text(text, encoding="utf-8")
+
+
 def test_unreadable_or_unsupported_inputs_are_refusals(tmp_path):
     ci, pyproject, lock = copy_sources(tmp_path)
     assert run_checker(tmp_path / "absent.txt", pyproject, lock).returncode == 2

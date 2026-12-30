@@ -42,3 +42,18 @@ jsonschema>=4.23.0,<4.27
 # scripts/build-docs.py imports it, and tests/test_scripts_import_on_supported_python.py imports
 # that script on every interpreter that runs the suite; the docs group is not installed here.
 tomli-w>=1.0.0
+# Lock-exact reference-authority pins (derived from uv.lock; verified by
+# `scripts/check_authority_bounds.py`). These override the band caps above on every wheel leg so a
+# patch-level upstream change cannot replace the measured oracle between a green PR and the tag
+# (measured: PyYAML 6.0.4 on publish run 45136780406). No `python_version` marker is added to the
+# cap lines above, so `scripts/quality_matrix.py` still sees every oracle on every leg.
+PyYAML==6.0.3
+ruamel-yaml==0.18.16; python_version < "3.9"
+ruamel-yaml==0.19.1; python_version >= "3.9"
+tomlkit==0.13.3; python_version < "3.9"
+tomlkit==0.15.2; python_version >= "3.9"
+json5==0.17.3
+iniconfig==2.1.0
+jsonschema==4.23.0; python_version < "3.9"
+jsonschema==4.25.1; python_version == "3.9"
+jsonschema==4.26.0; python_version >= "3.10"

@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Assert the reference-authority version caps agree across the three declarations.
+"""Assert the reference-authority caps and wheel-leg pins agree with `uv.lock`.
 
 Publish wheel legs resolve `.ci/requirements-test.txt` live from PyPI while the PR matrix installs
-from `uv.lock`, so a cap that exists in only one of the two files reopens the exact time window
-that reddened publish run 52434567939 (`json5 0.18.0` replacing the locked 0.17.3 between a green
-PR and the `v0.20.5` tag). #913 aligned all six authorities by hand; this gate keeps them aligned.
+from `uv.lock`, so a cap or pin that exists in only one of the two files reopens the exact time
+window that reddened publish run 52434567939 (`json5 0.18.0` replacing the locked 0.17.3 between
+a green PR and the `v0.20.5` tag) and publish run 45136780406 (`PyYAML 6.0.4`, a patch release
+that changed chained merge resolution). #913 aligned the caps; this gate keeps caps and the
+lock-exact pins on wheel legs aligned.
 
 Rules, all stdlib-only so the prek hook works on every host Python:
 
 1. `.ci/requirements-test.txt`, `pyproject.toml`'s `[dependency-groups] test`, and `uv.lock`'s
-   `[package.metadata.requires-dev]` `dev` / `test` arrays declare the same specifier for every
+   `[package.metadata.requires-dev]` `dev` / `test` arrays declare the same cap for every
    authority package.
-2. No `python_version` marker on those lines: a marker is read by `scripts/quality_matrix.py`
+2. No `python_version` marker on those *cap* lines: a marker is read by `scripts/quality_matrix.py`
    as "this oracle is missing on some leg", which changes measured parity verdicts (#913's first
-   attempt reddened nine test legs). Version bands belong in the specifier, not the marker.
+   attempt reddened nine test legs). Version bands belong in the specifier, not the cap marker;
+   the lock-exact `==` pin block at the end of `.ci/requirements-test.txt` may carry band markers.
 3. Every resolved version recorded in `uv.lock` for an authority satisfies its declared cap.
+4. The `==` pins in `.ci/requirements-test.txt` name exactly the versions `uv.lock` resolves for
+   each authority, satisfy the cap, and carry band markers precisely when the lock has multiple
+   versions - so a patch-level upstream change cannot replace the measured oracle on wheel legs.
 
 Usage:
     python scripts/check_authority_bounds.py
@@ -59,9 +65,8 @@ def normalise_specifier(text: str) -> tuple[tuple[tuple[int, ...], ...], tuple[t
     return tuple(sorted(floors)), tuple(sorted(ceilings))
 
 
-def declared_distributions(text: str) -> dict[str, tuple[tuple, str | None]]:
-    """Package -> (normalised specifier, marker) from a requirements-style line set."""
-    found: dict[str, tuple[tuple, str | None]] = {}
+def requirement_lines(text: str):
+    """Yield (name, specifier text, marker) for every authority line in a requirements-style set."""
     for raw in text.splitlines():
         line = raw.strip()
         if line.startswith('"'):
@@ -72,13 +77,33 @@ def declared_distributions(text: str) -> dict[str, tuple[tuple, str | None]]:
         if match is None:
             continue
         name, spec_text, marker = match.groups()
-        key = norm(name)
-        if key not in AUTHORITIES:
-            continue
-        spec = normalise_specifier(spec_text.strip())
+        if norm(name) in AUTHORITIES:
+            yield name, spec_text.strip(), (marker.strip() if marker else None)
+
+
+def declared_distributions(text: str) -> dict[str, tuple[tuple, str | None]]:
+    """Package -> (normalised cap, marker) from a requirements-style or TOML test-group line set."""
+    found: dict[str, tuple[tuple, str | None]] = {}
+    for name, spec_text, marker in requirement_lines(text):
+        if spec_text.startswith("=="):
+            continue  # lock-exact pin block, checked separately
+        spec = normalise_specifier(spec_text)
         if spec is None:
-            raise ValueError(f"{name}: unsupported specifier {spec_text.strip()!r}")
-        found[key] = (spec, marker.strip() if marker else None)
+            raise ValueError(f"{name}: unsupported specifier {spec_text!r}")
+        found[norm(name)] = (spec, marker)
+    return found
+
+
+def declared_pins(text: str) -> dict[str, list[tuple[str, str | None]]]:
+    """Package -> [(exact version, marker)] from the lock-exact pin block."""
+    found: dict[str, list[tuple[str, str | None]]] = {name: [] for name in AUTHORITIES}
+    for name, spec_text, marker in requirement_lines(text):
+        if not spec_text.startswith("=="):
+            continue
+        version = spec_text[2:].strip()
+        if not VERSION_RE.fullmatch(version):
+            raise ValueError(f"{name}: unsupported pin {spec_text!r}")
+        found[norm(name)].append((version, marker))
     return found
 
 
@@ -140,7 +165,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        ci = declared_distributions(args.requirements.read_text(encoding="utf-8"))
+        requirements_text = args.requirements.read_text(encoding="utf-8")
+        ci = declared_distributions(requirements_text)
+        pins = declared_pins(requirements_text)
         project = declared_distributions(toml_test_group(args.pyproject.read_text(encoding="utf-8")))
         lock_text = args.lock.read_text(encoding="utf-8")
         groups = lock_metadata_groups(lock_text)
@@ -182,12 +209,32 @@ def main(argv: list[str] | None = None) -> int:
             if specs and not any(satisfies(version, spec) for spec in set(specs.values())):
                 problems.append(f"uv.lock: resolved {name} {version} violates the declared cap")
 
+        pin_rows = pins[name]
+        pinned = {version for version, _ in pin_rows}
+        locked = set(versions[name])
+        if pinned != locked:
+            problems.append(f"requirements-test.txt: {name} pins {sorted(pinned)} != uv.lock resolved {sorted(locked)}")
+        for version in pinned:
+            if specs and not any(satisfies(version, spec) for spec in set(specs.values())):
+                problems.append(f"requirements-test.txt: {name} pin {version} violates the declared cap")
+        multi_band = len(locked) > 1
+        for version, marker in pin_rows:
+            has_band = bool(marker and "python_version" in marker)
+            if has_band != multi_band:
+                problems.append(
+                    f"requirements-test.txt: {name} pin {version} marker={marker!r}, "
+                    f"expected {'a python_version band' if multi_band else 'no marker'}"
+                )
+
     if problems:
         print(f"{len(problems)} authority bound finding(s):", file=sys.stderr)
         for problem in problems:
             print(f"  {problem}", file=sys.stderr)
         return 1
-    print(f"OK: {len(AUTHORITIES)} reference authorities aligned across four declaration surfaces")
+    print(
+        f"OK: {len(AUTHORITIES)} reference authorities aligned across four cap surfaces "
+        "and pinned to the exact uv.lock versions on wheel legs"
+    )
     return 0
 
 
