@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PRUNED = {"target", ".git", ".jj", ".venv", "node_modules", "__pycache__"}
+PRUNED = {"target", ".git", ".jj", ".venv", ".uv-cache", "node_modules", "__pycache__"}
 
 
 def standalone_workspaces() -> set[str]:
