@@ -51,6 +51,12 @@ status: new
   `.ci/crate-layout-exemptions.json` 已清空为 `{"exemptions": []}`，
   `scripts/check_crate_layout.py` 报告 0 处豁免。
 
+- **wheel leg 改用锁文件精确版本的参考权威** ——
+  `.ci/requirements-test.txt` 末尾追加由 `uv.lock` 派生的六个权威 `==` 精确 pin（锁按
+  Python 带解析多版本时随带标记），使上游 patch 级发布无法在 PR 通过到打标签之间替换
+  已测量的参考实现（实测：publish run 45136780406 的 `PyYAML 6.0.4`）。
+  `scripts/check_authority_bounds.py` 现同时校验四处上界与精确 pin；未改动任何 workflow 文件。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

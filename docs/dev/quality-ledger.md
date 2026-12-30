@@ -17143,3 +17143,22 @@ every test name is unchanged. Per-crate and no_std tests, thumbv7em-none-eabi bu
 `cargo clippy --all --all-targets -- -D warnings` and `prek` pass. The Windows `pyq` binary
 stack overflow in `pyrs-yaml-cli` integration tests reproduces on the base commit and is
 unrelated to this refactor.
+
+### (qb) Pin wheel-leg reference authorities to the exact `uv.lock` resolutions (2026-12-30)
+
+(pz) aligned six authority caps across four declaration surfaces and proved the invariant with a
+prek gate, but left a documented residual: wheel legs resolve `.ci/requirements-test.txt` live
+from PyPI, so a patch release inside an allowed band could still replace the measured oracle
+between a green PR and the tag - exactly how `PyYAML 6.0.4` broke chained merge resolution on
+publish run 45136780406. `.ci/requirements-test.txt` now ends with a lock-exact `==` pin block for
+all six authorities (banded by `python_version` where `uv.lock` resolves several versions:
+`ruamel-yaml` 0.18.16 / 0.19.1, `tomlkit` 0.13.3 / 0.15.2, `jsonschema` 4.23.0 / 4.25.1 /
+4.26.0; single-band `PyYAML` 6.0.3, `json5` 0.17.3, `iniconfig` 2.1.0). Because every wheel leg,
+CodSpeed run and containerised wheel script installs this one file, pinning at its tail required
+no workflow edits and keeps the cap lines marker-free (so `quality_matrix.py` still credits every
+oracle on every leg). `scripts/check_authority_bounds.py` now verifies both the four-surface caps
+and that the pin set equals the lock resolutions, satisfies the caps, and carries band markers
+precisely when the lock has multiple versions; `tests/test_authority_bounds_gate.py` adds four
+pin-drift/marker mutations. Decision: exact pins live only in the wheel-leg requirements file,
+derived from `uv.lock`, while the PR matrix keeps installing from the lock itself - one measured
+authority set on both sides, with patch-level drift closed.
