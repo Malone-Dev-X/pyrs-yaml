@@ -17095,3 +17095,19 @@ declaration surfaces (`.ci/requirements-test.txt`, `pyproject.toml` and `uv.lock
 `[package.metadata.requires-dev]` arrays) carry the same six bounds. Decision: cap oracle ceilings
 without changing leg availability or the measured Quality Matrix contract; no resolved version,
 test, IR floor, tolerance or new checker was added.
+
+### (py) Gate the uniform crate layout with an exact inherited exemption set (2026-12-29)
+
+The `crates/*` layout convention (pure logic files declaring `#[cfg(test)] mod tests;`, unit
+tests in sibling `src/tests.rs` or `src/<dir>/tests.rs`, top-level `.rs` only in optional
+`tests/`, `examples/` and `benches/`, never an empty directory, private-access tests kept in
+`src/`) was recorded in AGENTS.md and enforced by `scripts/check_crate_layout.py` plus a prek
+hook. Measured baseline: 48 inline `mod tests { ... }` bodies totalling ~18,438 lines across 11
+crates, while the sibling-module pattern already existed in `pyrs-yaml-core/src/integration/`,
+`pbt.rs` and `fmt_pbt.rs`; two empty directories (`crates/pyrs-toml/examples/` and
+`crates/pyrs-yaml-core/src/shared/`) violated the no-empty-directory rule. Decision: enforce the
+gate today with an exact registry `.ci/crate-layout-exemptions.json` listing those 48 files, so
+new inline bodies, empty optional directories, nested Rust sources under `tests/` and stale
+exemptions all fail (exit 1), while a missing crates tree or unreadable registry is a refusal
+(exit 2); migrating a crate deletes its entries and shrinks the set monotonically. No Rust source
+or behaviour moved in this change.

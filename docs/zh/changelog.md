@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **crate 目录统一规范已落盘并纳入门禁** —— `AGENTS.md` 记录 `crates/*` 统一布局
+  （`src/` 兄弟单元测试模块与纯逻辑文件，可选 `tests/`、`examples/`、`benches/` 仅含
+  顶层 `.rs` 且不得为空目录），并由 `scripts/check_crate_layout.py` 与 prek 钩子执行。
+  存量 48 处内联 `mod tests`（约 1.84 万行）登记在 `.ci/crate-layout-exemptions.json`，
+  既能立即拦截新违规又避免一次性大迁移；每迁移一处即删除对应豁免。已清理两个空目录
+  `crates/pyrs-toml/examples/` 与 `crates/pyrs-yaml-core/src/shared/`。
+
 - **参考权威依赖上界与锁文件对齐且不引入 leg 标记** ——
   `.ci/requirements-test.txt` 与 `pyproject.toml` 的 `test` 组将 `PyYAML`（<6.0.4）、
   `ruamel-yaml`（<0.20）、`tomlkit`（<0.16）、`json5`（<0.18）及
