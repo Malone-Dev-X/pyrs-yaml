@@ -62,6 +62,13 @@ status: new
   45136780406의 `PyYAML 6.0.4`). `scripts/check_authority_bounds.py`가 네 표면의 상한과
   고정 버전을 모두 검증하며, workflow 파일 변경은 없다.
 
+- **Windows 디버그 빌드에서 `pyq` 스택 오버플로우 수정** ——
+  Windows는 메인 스레드에 1 MiB(`/STACK` 기본값)를 예약하지만 Linux는 8 MiB를 부여한다.
+  디버그 빌드에서 clap 명령 트리가 1 MiB를 넘어 argv 파싱 전에
+  `STATUS_STACK_OVERFLOW`로 종료했다(이 호스트에서 `pyrs-yaml-cli` 통합 테스트 77개 중
+  23개 실패). `crates/pyrs-yaml-cli/src/main.rs`가 `main_from_env`를 8 MiB 스레드에서
+  실행하도록 바꿨으며 라이브러리 동작과 릴리스 바이너리는 변하지 않았다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

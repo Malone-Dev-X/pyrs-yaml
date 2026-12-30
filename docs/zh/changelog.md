@@ -57,6 +57,12 @@ status: new
   已测量的参考实现（实测：publish run 45136780406 的 `PyYAML 6.0.4`）。
   `scripts/check_authority_bounds.py` 现同时校验四处上界与精确 pin；未改动任何 workflow 文件。
 
+- **修复 Windows 调试版 `pyq` 的栈溢出** ——
+  Windows 主线程默认仅预留 1 MiB 栈（`/STACK`），而 Linux 为 8 MiB；调试版 clap 命令树
+  超过 1 MiB，在解析 argv 前即触发 `STATUS_STACK_OVERFLOW`（本机 `pyrs-yaml-cli`
+  集成测试 77 项中 23 项失败）。`crates/pyrs-yaml-cli/src/main.rs` 改为在 8 MiB 线程上
+  运行 `main_from_env`，库行为与 release 二进制保持不变。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">
