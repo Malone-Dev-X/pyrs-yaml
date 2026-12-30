@@ -17126,3 +17126,20 @@ version satisfying its cap; unreadable or unsupported inputs refuse with exit 2.
 gate stdlib-only and shape-bounded (`>=A,<B`) rather than adding a `packaging` runtime dependency to
 the hook; patch-level drift within an allowed band remains a documented residual, closed only by
 changing the Publish wheel legs to install from `uv.lock` in a separate decision.
+
+### (qa) Migrate all inline unit tests to sibling tests.rs (2026-12-30)
+
+Follow-up to (py): the 48 inherited inline `#[cfg(test)] mod tests { ... }` bodies listed in
+`.ci/crate-layout-exemptions.json` (47 left after the pyrs-direct-gate pilot) are now all
+extracted into sibling `src/tests.rs` or `src/<dir>/tests.rs` modules, leaving only
+`#[cfg(test)] mod tests;` in the logic files. Dedenting removed four spaces of module
+indentation while preserving continuation lines of multi-line string literals verbatim, and
+`include_bytes!` relative paths gained one `../` where the sibling module sits one directory
+deeper. Private `super::*` access, `no_std` crate-root `extern crate std`, and the
+`#[cfg(all(test, feature = "mmap"))]` gate on `pyrs-yaml-core/src/file.rs` stay in place.
+`.ci/crate-layout-exemptions.json` is now `{"exemptions": []}` and
+`scripts/check_crate_layout.py` reports 0 exemptions; `rust_test_count` stays at 1,257 and
+every test name is unchanged. Per-crate and no_std tests, thumbv7em-none-eabi builds,
+`cargo clippy --all --all-targets -- -D warnings` and `prek` pass. The Windows `pyq` binary
+stack overflow in `pyrs-yaml-cli` integration tests reproduces on the base commit and is
+unrelated to this refactor.

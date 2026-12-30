@@ -43,6 +43,14 @@ status: new
   `python_version` 标记，且锁中每个解析版本都满足上界；单侧改动上界不会再打开
   发布与 PR 之间的权威漂移窗口。
 
+- **全部内联单元测试迁入兄弟 `tests.rs` 布局** ——
+  工作区各 crate 继承的 48 处内联 `#[cfg(test)] mod tests { ... }` 已全部迁至兄弟
+  `src/tests.rs` 或 `src/<dir>/tests.rs` 模块，逻辑文件仅保留 `#[cfg(test)] mod tests;`
+  声明。`super::*` 私有访问、`no_std` crate 根的 `extern crate std` 与按特性门控的测试
+  声明均保持不变，测试名与断言逐字保留（`#[test]` 总数仍为 1,257）。
+  `.ci/crate-layout-exemptions.json` 已清空为 `{"exemptions": []}`，
+  `scripts/check_crate_layout.py` 报告 0 处豁免。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">
