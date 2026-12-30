@@ -39,6 +39,22 @@ status: new
   권위를 유지하므로 Quality Matrix 판정은 불변이며, 해석된 버전·테스트·임계값도
   바뀌지 않았다.
 
+- **참조 권위 상한을 네 선언 표면의 검증 불변식으로 전환** ——
+  `scripts/check_authority_bounds.py`(prek 훅 + 변이 프로브 5건)가 여섯 개의 상한 있는
+  참조 권위에 대해 `.ci/requirements-test.txt`, `pyproject.toml`의 `test` 그룹,
+  `uv.lock`의 두 `[package.metadata.requires-dev]` 배열의 specifier가 동일하고
+  `python_version` 마커가 없으며, 잠금 해석 버전이 상한을 만족하는지 확인한다.
+  한쪽 표면만 상한을 바꿔 Publish와 PR 사이의 권위 표류가 다시 열리지 않는다.
+
+- **모든 인라인 단위 테스트를 형제 `tests.rs` 배치로 이전** ——
+  워크스페이스 각 crate가 물려받은 48곳의 인라인 `#[cfg(test)] mod tests { ... }` 본문이
+  모두 형제 `src/tests.rs` 또는 `src/<dir>/tests.rs` 모듈로 옮겨졌고, 로직 파일에는
+  `#[cfg(test)] mod tests;` 선언만 남았다. `super::*` 비공개 접근, `no_std` crate 루트의
+  `extern crate std`, 기능 플래그로 제한된 테스트 선언은 그대로이며 테스트 이름과 단언도
+  변경되지 않았다(`#[test]` 총수는 1,257개로 동일).
+  `.ci/crate-layout-exemptions.json`은 `{"exemptions": []}`로 비워졌고
+  `scripts/check_crate_layout.py`는 면제 0건을 보고한다.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

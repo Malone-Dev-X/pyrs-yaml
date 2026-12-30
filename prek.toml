@@ -418,6 +418,19 @@ pass_filenames = false
 files = "^(crates/|\\.ci/crate-layout-exemptions\\.json|scripts/check_crate_layout\\.py|AGENTS\\.md)$"
 priority = "checks"
 
+# The wheel legs resolve `.ci/requirements-test.txt` live from PyPI while the PR matrix installs
+# from `uv.lock`; a cap edited on only one surface reopens the publish-time authority drift that
+# reddened run 52434567939. `python_version` markers on those lines are refused too, because
+# `quality_matrix.py` reads them as an oracle missing from a leg (#913).
+[[repos.hooks]]
+id = "authority-bounds"
+name = "reference-authority caps agree across the declarations"
+language = "system"
+entry = "python scripts/check_authority_bounds.py"
+pass_filenames = false
+files = "^(\\.ci/requirements-test\\.txt|pyproject\\.toml|uv\\.lock|scripts/check_authority_bounds\\.py)$"
+priority = "checks"
+
 # The ledger's `### (xy)` letters are how a citation resolves. The rule was judged only by the Python
 # tier until a head with one section placed a letter early reddened all twelve `test` legs while this
 # hook's own job stayed green (2026-10-26), so the cheapest gate that can see it now does.
