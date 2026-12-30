@@ -39,6 +39,21 @@ status: new
   `python_version` マーカーは追加せず全 leg が同じ参照権威を保つため Quality Matrix の
   判定は不変で、解決済みの版・テスト・しきい値も変更していない。
 
+- **参照権威の上限を四か所の宣言で検証する不変条件にした** ——
+  `scripts/check_authority_bounds.py`（prek フック＋5 件の変異プローブ）が、六つの上限付き
+  参照権威について `.ci/requirements-test.txt`、`pyproject.toml` の `test` グループ、
+  `uv.lock` の二つの `[package.metadata.requires-dev]` 配列の specifier が一致し、
+  `python_version` マーカーを含まず、ロック済み版が上限を満たすことを確認する。
+  片面だけの上限変更で Publish と PR の間の権威漂移が再開することはない。
+
+- **全インライン単体テストを兄弟 `tests.rs` 配置へ移行** ——
+  ワークスペース各 crate の継承した 48 件のインライン `#[cfg(test)] mod tests { ... }`
+  はすべて兄弟 `src/tests.rs` または `src/<dir>/tests.rs` へ移り、ロジックファイルには
+  `#[cfg(test)] mod tests;` 宣言のみが残る。`super::*` による非公開アクセス、`no_std`
+  crate ルートの `extern crate std`、機能フラグ付きテスト宣言は不変で、テスト名と検証文も
+  そのまま（`#[test]` 総数は 1,257 のまま）。`.ci/crate-layout-exemptions.json` は
+  `{"exemptions": []}` へ空になり、`scripts/check_crate_layout.py` は免除 0 件を報告する。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

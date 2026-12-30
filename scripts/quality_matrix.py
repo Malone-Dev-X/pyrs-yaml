@@ -224,7 +224,8 @@ def roundtrip_target_for(crate: str, targets: list[str]) -> bool:
 #: surface that shares a crate with a format is not defended by that crate's tests. The schema rule
 #: language lives in `pyrs-yaml-core` beside the YAML engine: measured by the whole crate it would
 #: read as defended by hundreds of tests that never mention it, so its cells are counted in
-#: `src/parser/yaml/schema_language.rs` and in the one property function that names it.
+#: `src/parser/yaml/schema_language` (the logic file and its sibling `tests.rs`) and in the one
+#: property function that names it under `src/pbt` (including its sibling `tests.rs`).
 class FormatRow(NamedTuple):
     label: str
     crate: str | None
@@ -274,8 +275,8 @@ FORMAT_ROWS = (
         "parse_schema",
         None,
         ("schema",),
-        unit_scope="src/parser/yaml/schema_language.rs",
-        prop_scope="src/pbt.rs",
+        unit_scope="src/parser/yaml/schema_language",
+        prop_scope="src/pbt",
         writer=False,
     ),
 )
@@ -777,9 +778,10 @@ def _unit_test_count(crate_dir: Path | None, scope: str | None) -> int:
     """The `#[test]`s that defend this row, counted in the files the row names.
 
     A row that owns its crate is measured by the whole crate. A row for a surface that shares
-    one is measured by the file that declares it: the schema rule language lives in
+    one is measured by the file or directory that declares it: the schema rule language lives in
     `pyrs-yaml-core` beside the YAML engine, and crediting that crate's tests to it would say
-    the row is defended by hundreds of tests that never mention it.
+    the row is defended by hundreds of tests that never mention it. A directory scope covers the
+    logic file's sibling `tests.rs` too.
     """
     if not crate_dir or not crate_dir.is_dir():
         return 0
@@ -798,7 +800,8 @@ def _row_properties(props: list[str], row: FormatRow) -> list[str]:
 
     An unscoped row is credited by its crate or by a name fragment in the function name. A
     scoped row is credited only where the scope and the fragment agree: its own property has to
-    live in the file that declares the surface and carry the name that identifies it.
+    live in the declaring module (its logic file or sibling `tests.rs`) and carry the name that
+    identifies it.
     """
     credited = []
     for name in props:
