@@ -307,6 +307,10 @@ def test_the_hook_is_wired():
         "docs/zh/guides/cli.md",
         "docs/ja/guides/cli.md",
         "docs/ko/guides/cli.md",
+        "docs/en/guides/pyq.md",
+        "docs/zh/guides/pyq.md",
+        "docs/ja/guides/pyq.md",
+        "docs/ko/guides/pyq.md",
     ]
     for rel in governed:
         assert pattern.match(rel), f"the hook does not fire on {rel}"
@@ -347,3 +351,27 @@ def test_the_guide_probe_reports_both_a_missing_and_an_invented_verb():
     registered = {"fmt", "to-toml"}
     text = "| [`fmt`](#cmd-fmt) | x |\n| [`to-json`](#cmd-convert) | y |\n"
     assert guide_gaps(text, registered) == (["to-toml"], ["to-json"])
+
+
+PYQ_EXAMPLE = re.compile(r"^\s*(?:\$\s*)?pyq\s+([a-z][a-z0-9-]*)", re.M)
+
+
+def pyq_gaps(text, registered):
+    """Rust verbs without a `pyq <verb>` example in the guide, and examples for unknown verbs."""
+    shown = set(PYQ_EXAMPLE.findall(text))
+    return sorted(registered - shown), sorted(shown - registered)
+
+
+def test_every_registered_rust_verb_has_an_example_in_all_four_pyq_guides():
+    registered = MODULE.rust_verbs_from_source(
+        (REPO_ROOT / "crates" / "pyrs-yaml-cli" / "src" / "lib.rs").read_text(encoding="utf-8")
+    )
+    for locale in ("en", "zh", "ja", "ko"):
+        text = (REPO_ROOT / "docs" / locale / "guides" / "pyq.md").read_text(encoding="utf-8")
+        assert pyq_gaps(text, registered) == ([], []), (locale, pyq_gaps(text, registered))
+
+
+def test_the_pyq_probe_reports_a_missing_and_an_invented_verb():
+    registered = {"fmt", "append"}
+    text = "$ pyq fmt config.yaml\n$ pyq ghost config.yaml\n"
+    assert pyq_gaps(text, registered) == (["append"], ["ghost"])
