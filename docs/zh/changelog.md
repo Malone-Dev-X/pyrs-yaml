@@ -20,6 +20,12 @@ status: new
 
 #### 修复
 
+- **pyq 指南现已为每个 Rust CLI 动词提供调用示例** —— `docs/<locale>/guides/pyq.md` 此前只为
+  24 个已注册命令中的 20 个给出 `pyq <verb>` 示例，`append`、`insert`、`move` 与 `rename`
+  只出现在能力范围表中。四个语言现均在编辑章节补充示例与参数顺序说明；
+  `tests/test_cli_parity_gate.py` 新增测试要求每个 `Command` 变体在各语言指南中都有
+  `pyq <verb>` 示例，且示例不得指向未注册动词；`cli-parity` 钩子也会在四个指南页改动时触发。
+
 - **CLI 指南现已列出所有已注册的格式转换命令** —— `docs/<locale>/guides/cli.md` 的命令总览与
   转换章节此前只列出 `to-json`/`from-json`，而 Python CLI 实际还注册了 `to-toml`、
   `from-toml`、`to-jsonc`、`from-jsonc`、`to-json5` 与 `from-json5`。四个语言现均补齐这六条

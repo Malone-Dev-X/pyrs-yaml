@@ -18,6 +18,13 @@ status: new
 
 #### 수정
 
+- **pyq 가이드가 Rust CLI의 모든 동사에 호출 예제를 제공하도록 수정** ——
+  `docs/<locale>/guides/pyq.md`는 등록된 24개 명령 중 20개에만 `pyq <verb>` 예제가 있었고
+  `append`, `insert`, `move`, `rename`은 지원 범위 표에만 등장했다. 네 로케일 모두 편집
+  섹션에 예제와 인수 순서를 추가했으며, `tests/test_cli_parity_gate.py`의 새 테스트가 각
+  `Command` 변형이 모든 로케일 가이드에 `pyq <verb>` 예제를 갖고 미등록 동사를 예시하지 않도록
+  검증한다. `cli-parity` 훅도 네 가이드 페이지에서 실행된다.
+
 - **CLI 가이드가 등록된 모든 변환 명령을 나열하도록 수정** —— `docs/<locale>/guides/cli.md`의
   명령 개요와 변환 섹션은 `to-json`/`from-json`만 보여 주었지만, Python CLI는 `to-toml`,
   `from-toml`, `to-jsonc`, `from-jsonc`, `to-json5`, `from-json5`도 등록되어 있다. 네 로케일

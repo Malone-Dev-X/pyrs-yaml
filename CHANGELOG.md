@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **pyq guide now shows every Rust CLI verb with an example** — `docs/<locale>/guides/pyq.md`
+  had a `pyq <verb>` invocation for 20 of the 24 registered commands; `append`, `insert`,
+  `move` and `rename` appeared only in the Scope table. All four locales now show them with
+  their argument order in the Edit section, and a new test in `tests/test_cli_parity_gate.py`
+  requires every `Command` variant to have a `pyq <verb>` example in each locale (and no
+  example to name an unregistered verb). The `cli-parity` hook also fires on the four guides.
+
 - **CLI guide now lists every registered conversion command** — `docs/<locale>/guides/cli.md`
   showed only `to-json`/`from-json` in its Command Overview and Conversion section while the
   Python CLI registers `to-toml`, `from-toml`, `to-jsonc`, `from-jsonc`, `to-json5` and

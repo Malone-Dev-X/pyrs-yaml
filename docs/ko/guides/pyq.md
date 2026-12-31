@@ -73,7 +73,15 @@ pyq set -i '.db.pool.size' 50 services.yaml       # 파일을 제자리에서 �
 pyq set --create-missing '.a.b.c' 1 empty.yaml    # 중간 매핑 자동 생성
 pyq delete '.legacy_field' -i config.yaml
 pyq sort-keys '$' -i config.yaml                  # 매핑 한 계층 키순 정렬
+pyq append '.servers' '"web-5"' inventory.yaml    # PATH의 시퀀스에 추가
+pyq insert '.servers' 0 '"web-0"' inventory.yaml  # 인덱스 0 앞에 삽입(음수는 끝에서부터)
+pyq rename '.old_name' 'new_name' config.yaml     # 매핑 키 이름 변경, 값과 주석 유지
+pyq move '.staging' '.environments.dev' deploy.yaml # 서브트리를 기존 대상 경로로 이동
 ```
+
+`append`와 `insert`는 `path` 뒤에 값(`insert`는 인덱스도)을 받습니다. `rename`은 이전 경로와 새 키
+텍스트를, `move`는 `from`과 `to`를 받으며 대상은 이미 존재해야 합니다. 다른 편집 동사와 같이
+`-i/--inplace`와 `-A/--all-docs`를 받습니다.
 
 모든 편집은 공유 splice 엔진을 통과합니다: 레이아웃이 조건을 만족하면
 건드리지 않은 행(주석, 빈 줄, 불규칙 공백)은 바이트 단위로 그대로 유지됩니다.

@@ -73,7 +73,15 @@ pyq set -i '.db.pool.size' 50 services.yaml       # ファイルをその場で�
 pyq set --create-missing '.a.b.c' 1 empty.yaml    # 中間マッピングを自動生成
 pyq delete '.legacy_field' -i config.yaml
 pyq sort-keys '$' -i config.yaml                  # マッピング 1 階層をキー順に
+pyq append '.servers' '"web-5"' inventory.yaml    # PATH のシーケンスへ追加
+pyq insert '.servers' 0 '"web-0"' inventory.yaml  # インデックス 0 の前に挿入（負数は末尾から）
+pyq rename '.old_name' 'new_name' config.yaml     # マッピングキーを改名、値とコメントは保持
+pyq move '.staging' '.environments.dev' deploy.yaml # サブツリーを既存の移動先へ
 ```
+
+`append` と `insert` は `path` に続けて値（`insert` はインデックスも）を取ります。`rename` は
+旧パスと新しいキー文字列を、`move` は `from` と `to` を取り、移動先は既存である必要があります。
+ほかの編集動詞と同じく `-i/--inplace` と `-A/--all-docs` を受け付けます。
 
 すべての編集は共有 splice エンジンを経由します：レイアウトが条件を満たせば、
 触れていない行（コメント・空行・不規則な空白）は 1 バイトも変わりません。
