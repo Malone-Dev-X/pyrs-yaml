@@ -20,6 +20,18 @@ status: new
 
 #### 修复
 
+- **无文件名参数的检查器 hook 现均会因自身脚本改动而触发** —— 五个设置
+  `pass_filenames = false` 的 hook（`rust-python-decoupling`、`wheel-requirements`、
+  `landed-claims`、`ir-floor-quotes`、`ledger-order`）此前未把自身检查脚本列入 `files:`，
+  修改检查逻辑后本地提交不会触发该 hook。现已在各自 pattern 中补上脚本路径，并新增
+  `tests/test_hook_self_trigger.py` 从 `prek.toml` 推导并守卫该规则。
+
+- **纯文档 PR 不再触发 CodSpeed 基准** —— `codspeed.yml` 的 `pull_request` 触发此前没有任何
+  路径过滤，导致仅改文档或 Markdown 的 PR 仍会跑 Rust 与 Python 两条基准腿；而 `ci.yml` 的
+  重型腿已对此类变更跳过，且 CodSpeed 并非必需检查。现在 PR 触发忽略 `docs/**` 与 `**/*.md`，
+  对 `main` 的 push 与 `workflow_dispatch` 保持无条件；`tests/test_matrix_verdict_gate.py`
+  新增守卫锁定该配置。
+
 - **pyq 指南现已为每个 Rust CLI 动词提供调用示例** —— `docs/<locale>/guides/pyq.md` 此前只为
   24 个已注册命令中的 20 个给出 `pyq <verb>` 示例，`append`、`insert`、`move` 与 `rename`
   只出现在能力范围表中。四个语言现均在编辑章节补充示例与参数顺序说明；

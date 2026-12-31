@@ -18,6 +18,20 @@ status: new
 
 #### 修正
 
+- **ファイル名を渡さないチェッカー hook が自身のスクリプト変更で発火するようになった** ——
+  `pass_filenames = false` を設定した 5 つの hook（`rust-python-decoupling`、
+  `wheel-requirements`、`landed-claims`、`ir-floor-quotes`、`ledger-order`）は自身のチェッカー
+  スクリプトを `files:` に含めておらず、チェッカー論理の変更をコミットしてもローカルで hook が
+  走らなかった。すべての `files:` パターンにスクリプトを追加し、
+  `tests/test_hook_self_trigger.py` が `prek.toml` から規則を導出して検証する。
+
+- **文書のみの pull request で CodSpeed を実行しないようにした** —— `codspeed.yml` の
+  `pull_request` トリガにはパスフィルタがなく、ドキュメントや Markdown だけを変更した PR でも
+  Rust と Python のベンチマーク 2 ジョブが走っていた（`ci.yml` の重型ジョブはこの種の変更を
+  すでにスキップし、CodSpeed は必須チェックではない）。PR トリガは `docs/**` と `**/*.md` を
+  無視し、`main` への push と `workflow_dispatch` は条件なしのままとする。
+  `tests/test_matrix_verdict_gate.py` のガードがこの設定を固定する。
+
 - **pyq ガイドが Rust CLI の全動詞に呼び出し例を示すようになった** ——
   `docs/<locale>/guides/pyq.md` は登録済み 24 コマンドのうち 20 コマンドにしか `pyq <verb>`
   の例がなく、`append`、`insert`、`move`、`rename` は対応範囲表にしか現れなかった。4 ロケール
