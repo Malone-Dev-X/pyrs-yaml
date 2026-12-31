@@ -118,22 +118,57 @@ def test_the_refresh_channel_is_manual_and_never_pushes():
         assert input_name in text
 
 
-def test_hidden_evidence_dir_is_uploaded_with_hidden_files_enabled():
+WORKFLOWS = REPO / ".github" / "workflows"
+
+
+def upload_steps(document: dict) -> list[dict]:
+    return [
+        step
+        for job in (document.get("jobs") or {}).values()
+        for step in (job.get("steps") or [])
+        if str(step.get("uses", "")).startswith("actions/upload-artifact")
+    ]
+
+
+def hidden_dir_uploads(document: dict) -> list[dict]:
+    """Upload steps whose `path` globs into a dot-directory.
+
+    `upload-artifact@v7` excludes hidden files by default, which skips a dot-directory's
+    contents while an explicit hidden file path (`.ci/ir-baseline.json`) still uploads.
+    """
+    out = []
+    for step in upload_steps(document):
+        paths = str((step.get("with") or {}).get("path", "")).splitlines()
+        for raw in paths:
+            p = raw.strip()
+            if p.endswith("/") and any(segment.startswith(".") for segment in p.split("/") if segment):
+                out.append(step)
+                break
+    return out
+
+
+def test_hidden_dir_artifact_uploads_opt_in_and_evidence_missing_is_an_error():
     """`upload-artifact@v7` skips dot directories unless `include-hidden-files: true`.
 
     On CI run 52864353552 the Runtime evidence job succeeded and wrote its report and
     samples under `.runtime-evidence-artifacts/`, yet the upload step warned "No files
-    were found" and no artifact was produced. Both workflows that upload that directory
-    must opt in so the evidence report is never silently dropped.
+    were found" and no artifact was produced. Every workflow uploading a hidden
+    directory must opt in, and the enforcement job must refuse a missing evidence
+    artifact rather than warn and stay green.
     """
-    for path in (CI, REFRESH):
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        uploads = [
-            step
-            for job in (document.get("jobs") or {}).values()
-            for step in (job.get("steps") or [])
-            if str(step.get("uses", "")).startswith("actions/upload-artifact")
-            and ".runtime-evidence-artifacts/" in str((step.get("with") or {}).get("path", ""))
-        ]
-        assert uploads, f"no upload of .runtime-evidence-artifacts/ in {path.name}"
-        assert all((step.get("with") or {}).get("include-hidden-files") is True for step in uploads), path.name
+    found = [
+        (path, step)
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for step in hidden_dir_uploads(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+    ]
+    assert len(found) >= 2, "no hidden-directory upload steps found: the probe stopped matching"
+    for path, step in found:
+        assert (step.get("with") or {}).get("include-hidden-files") is True, path.name
+
+    ci_uploads = [
+        step
+        for step in upload_steps(yaml.safe_load(CI.read_text(encoding="utf-8")) or {})
+        if "runtime-evidence-" in str((step.get("with") or {}).get("name", ""))
+    ]
+    assert len(ci_uploads) == 1, ci_uploads
+    assert (ci_uploads[0].get("with") or {}).get("if-no-files-found") == "error"

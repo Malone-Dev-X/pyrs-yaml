@@ -1291,4 +1291,4 @@ jobs:
           name: runtime-evidence-${{ github.run_number }}
           path: .runtime-evidence-artifacts/
           include-hidden-files: true
-          if-no-files-found: warn
+          if-no-files-found: error
