@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Site-wide i18n docs now describe the built site, not a shared MkDocs one** — the four
+  `docs/<locale>/contributing/site-i18n.md` pages named `/zh-CN/` URLs and `docs/zh-CN/`
+  directories the build never produces, a shared navigation where `scripts/build-docs.py` builds
+  each locale as its own Zensical site with its own `LOCALE_NAV`, an `alternate_languages` config
+  key `zensical.toml` does not carry, and MkDocs as the generator. They now state
+  `/pyrs-yaml/<code>/`, `[project.extra] alternate`, `docs/{en,zh,ja,ko}/` and Zensical;
+  `tests/test_contributing_docs_gate.py` derives those facts from `LOCALES` and `zensical.toml`.
+
 - **Contributing docs now state the real MSRV, layout, CI matrix and PyO3 API** — all four
   `docs/<locale>/contributing/{setup,tests,standards}.md` pages still described the pre-monorepo
   `src/` tree, `Rust >= 1.70` against the manifests' `1.96`, an "8 versions x 3 OSes - 12 cells"

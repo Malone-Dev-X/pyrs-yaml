@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **사이트 전체 i18n 문서가 실제 빌드 결과를 설명하도록 수정** —— 4개 언어의
+  `docs/<locale>/contributing/site-i18n.md`가 빌드되지 않는 `/zh-CN/` URL과 `docs/zh-CN/`
+  디렉터리, 공유 내비게이션(실제로는 `scripts/build-docs.py`가 각 로케일을 자체 `LOCALE_NAV`를
+  갖춘 독립 Zensical 사이트로 빌드), `zensical.toml`에 없는 `alternate_languages` 키,
+  생성기로 MkDocs를 적고 있었습니다. 이제 `/pyrs-yaml/<code>/`, `[project.extra] alternate`,
+  `docs/{en,zh,ja,ko}/`, Zensical을 적으며, `tests/test_contributing_docs_gate.py`가 `LOCALES`와
+  `zensical.toml`에서 이를 도출합니다.
+
 - **기여자 문서가 실제 MSRV, 구조, CI 매트릭스, PyO3 API를 반영하도록 수정** —— 4개 언어의
   `docs/<locale>/contributing/{setup,tests,standards}.md`가 모노레포 이전 `src/` 트리, 매니페스트의
   `1.96`과 다른 `Rust >= 1.70`, "8개 버전 × 3개 OS = 12개 셀" CI 그리드, PyO3 0.29에 더 이상 없는

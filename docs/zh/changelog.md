@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **站级 i18n 文档现已描述真实构建结果，而不是共享的 MkDocs 站点** —— 四语
+  `docs/<locale>/contributing/site-i18n.md` 曾写构建不会产出的 `/zh-CN/` URL 与 `docs/zh-CN/`
+  目录、“共享一份导航”（实际 `scripts/build-docs.py` 把每个语言作为独立 Zensical 站点构建并各带
+  `LOCALE_NAV`）、`zensical.toml` 中不存在的 `alternate_languages` 配置键，以及把生成器写成了
+  MkDocs。现已改为 `/pyrs-yaml/<code>/`、`[project.extra] alternate`、`docs/{en,zh,ja,ko}/`
+  与 Zensical，并由 `tests/test_contributing_docs_gate.py` 从 `LOCALES` 与 `zensical.toml` 推导。
+
 - **贡献者文档现已写明真实的 MSRV、仓库布局、CI 矩阵与 PyO3 API** —— 四语
   `docs/<locale>/contributing/{setup,tests,standards}.md` 仍描述 monorepo 之前的 `src/` 目录树、
   与清单 `1.96` 不符的 `Rust >= 1.70`、“8 版本 × 3 系统 = 12 格”的 CI 网格，以及 PyO3 0.29 已移除的
