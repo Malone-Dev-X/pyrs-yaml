@@ -18,6 +18,14 @@ status: new
 
 #### 修正
 
+- **コントリビュータ向けドキュメントが実際の MSRV、構成、CI マトリクス、PyO3 API を記載するようにな
+  った** —— 4 言語の `docs/<locale>/contributing/{setup,tests,standards}.md` は、モノレポ以前の
+  `src/` ツリー、マニフェストの `1.96` と食い違う `Rust >= 1.70`、「8 バージョン × 3 OS = 12 セル」
+  の CI グリッド、PyO3 0.29 にはもう存在しない `py.allow_threads()` をまだ説明していました。現在は
+  12 クレートのワークスペース、nextest と prek のコマンド、マトリクスプランナーが導出する 3.8〜3.15
+  のグリッド、`py.detach` を記載し、`tests/test_contributing_docs_gate.py` がマニフェスト・
+  classifiers・ツリーからこれらの記述を再導出し、幅ゲートもこれまで漏れていた zh ページを含めます。
+
 - **wheel インストールでも `compliance_report()` がコーパスを見つけるようになった** ——
   `python/pyrs_yaml/compliance.py` は既定の `Reference/yaml-test-suite` パスを `__file__` から
   導出していたが、これはソースチェックアウトではリポジトリルートを指す一方、インストール済み

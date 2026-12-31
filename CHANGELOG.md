@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Contributing docs now state the real MSRV, layout, CI matrix and PyO3 API** — all four
+  `docs/<locale>/contributing/{setup,tests,standards}.md` pages still described the pre-monorepo
+  `src/` tree, `Rust >= 1.70` against the manifests' `1.96`, an "8 versions x 3 OSes - 12 cells"
+  CI grid, and `py.allow_threads()`, which PyO3 0.29 no longer has. They now show the twelve-crate
+  workspace, nextest and prek commands, the matrix planner's 3.8–3.15 grid and `py.detach`, and
+  `tests/test_contributing_docs_gate.py` re-derives those claims from the manifests, classifiers
+  and tree, and the tier-width gate now also covers the zh page it had omitted.
+
 - **`compliance_report()` finds the corpus from a wheel install** — `python/pyrs_yaml/compliance.py`
   derived the default `Reference/yaml-test-suite` path from `__file__`, which points at the
   repository root in a source checkout but at the environment's `Lib` directory for an installed

@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **贡献者文档现已写明真实的 MSRV、仓库布局、CI 矩阵与 PyO3 API** —— 四语
+  `docs/<locale>/contributing/{setup,tests,standards}.md` 仍描述 monorepo 之前的 `src/` 目录树、
+  与清单 `1.96` 不符的 `Rust >= 1.70`、“8 版本 × 3 系统 = 12 格”的 CI 网格，以及 PyO3 0.29 已移除的
+  `py.allow_threads()`。现已改为十二 crate 工作区、nextest 与 prek 命令、由矩阵规划器推导的
+  3.8–3.15 网格与 `py.detach`，并由 `tests/test_contributing_docs_gate.py` 从清单、classifiers
+  与目录树重新推导这些声称；矩阵宽度门禁也补上了此前遗漏的 zh 页面。
+
 - **`compliance_report()` 在 wheel 安装下也能找到语料目录** ——
   `python/pyrs_yaml/compliance.py` 原先由 `__file__` 推导默认的 `Reference/yaml-test-suite`
   路径：源码 checkout 下它指向仓库根，但安装 wheel 后指向环境的 `Lib` 目录，导致从仓库根运行
