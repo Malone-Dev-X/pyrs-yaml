@@ -17178,3 +17178,22 @@ Measured after the change: 177/177 `pyrs-yaml-cli` tests and 1244/1244 `cargo ne
 --all` pass, with `cargo fmt --check` and `cargo clippy --all --all-targets -- -D warnings`
 clean. Decision: fix the binary entry point rather than raising the PE `/STACK` for every
 Windows binary or reshaping the clap command tree.
+
+### (qd) Upload the runtime-evidence artifacts with hidden files enabled (2026-12-31)
+
+The Runtime evidence gate writes `runtime-evidence-report.md` and
+`runtime-evidence-samples.json` into the hidden directory `.runtime-evidence-artifacts/`, and
+both `.github/workflows/ci.yml` (enforcement job) and
+`.github/workflows/runtime-evidence-baseline.yml` (manual refresh) upload that directory with
+`actions/upload-artifact@v7`. Measured on CI run 52864353552: the enforcement job passed with
+`OK: no ratio beyond the recorded tolerance`, yet its upload step warned `No files were found
+with the provided path: .runtime-evidence-artifacts/` and the run's artifact list contained no
+runtime-evidence artifact at all. `actions/upload-artifact@v7` defaults
+`include-hidden-files` to `false`, so the dot-directory's contents were excluded while
+`if-no-files-found: warn` kept the job green - the measured evidence behind a required merge
+gate was silently discarded on every PR. Decision: set `include-hidden-files: true` on both
+upload steps (the refresh channel already has `if-no-files-found: error`, and `.ci/` in its path
+keeps it passing even when the hidden dir is empty) and add a guard in
+`tests/test_runtime_evidence_switch.py` that parses both workflows and requires the opt-in on
+every upload of `.runtime-evidence-artifacts/`. No gate threshold, measurement or baseline
+changed.

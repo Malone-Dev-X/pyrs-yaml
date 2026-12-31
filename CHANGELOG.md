@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Runtime evidence artifacts are no longer silently dropped** — the gate writes its report and
+  samples under the hidden directory `.runtime-evidence-artifacts/`, but
+  `actions/upload-artifact@v7` excludes hidden files by default. On CI run 52864353552 the
+  `Runtime evidence` job passed yet its upload warned `No files were found with the provided
+  path` and produced no artifact. Both `.github/workflows/ci.yml` and
+  `.github/workflows/runtime-evidence-baseline.yml` now set `include-hidden-files: true` on
+  those upload steps, and a guard in `tests/test_runtime_evidence_switch.py` keeps it that way.
+
 - **Uniform crate layout is now a checked convention** — `AGENTS.md` records the standard
   `crates/*` layout (`src/` sibling unit-test modules with pure logic files, top-level `.rs` in
   optional `tests/`, `examples/` and `benches/`, no empty directories), and
