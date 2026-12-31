@@ -18,6 +18,13 @@ status: new
 
 #### 修正
 
+- **CLI ガイドが登録済みの変換コマンドをすべて列挙するようになった** ——
+  `docs/<locale>/guides/cli.md` のコマンド一覧と変換セクションは `to-json`/`from-json` しか
+  載せていなかったが、Python CLI は `to-toml`、`from-toml`、`to-jsonc`、`from-jsonc`、
+  `to-json5`、`from-json5` も登録している。4 ロケールすべてでこの 6 コマンドと共通オプションを
+  追記し、`tests/test_cli_parity_gate.py` の新しいテストが `app.py` から登録済み動詞を導出して
+  一覧表との双方向一致を要求する。`cli-parity` フックも 4 つのガイドページで発火する。
+
 - **ビルド済みサイトのナビゲーションが形式ガイドと pyq ガイドを列挙するようになった** ——
   4 ロケールのサイトが読むナビゲーションは `scripts/build-docs.py::LOCALE_NAV` のみだが、
   全ロケールで `guides/formats.md` と `guides/pyq.md` が欠けており、`pyq.md` は `docs/` 内に

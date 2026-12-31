@@ -18,6 +18,13 @@ status: new
 
 #### 수정
 
+- **CLI 가이드가 등록된 모든 변환 명령을 나열하도록 수정** —— `docs/<locale>/guides/cli.md`의
+  명령 개요와 변환 섹션은 `to-json`/`from-json`만 보여 주었지만, Python CLI는 `to-toml`,
+  `from-toml`, `to-jsonc`, `from-jsonc`, `to-json5`, `from-json5`도 등록되어 있다. 네 로케일
+  모두 이 여섯 명령과 공유 옵션을 추가했고, `tests/test_cli_parity_gate.py`의 새 테스트가
+  `app.py`에서 등록된 동사를 도출해 개요 표와 양방향으로 일치하는지 요구한다. `cli-parity`
+  훅도 네 가이드 페이지에서 실행된다.
+
 - **빌드된 사이트 내비게이션이 형식 및 pyq 가이드를 나열하도록 수정** —— 네 로케일
   사이트가 읽는 내비게이션은 `scripts/build-docs.py::LOCALE_NAV` 하나뿐이지만, 모든
   로케일에서 `guides/formats.md`와 `guides/pyq.md`가 빠져 있어 `pyq.md`는 `docs/` 어디에도

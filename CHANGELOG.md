@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **CLI guide now lists every registered conversion command** — `docs/<locale>/guides/cli.md`
+  showed only `to-json`/`from-json` in its Command Overview and Conversion section while the
+  Python CLI registers `to-toml`, `from-toml`, `to-jsonc`, `from-jsonc`, `to-json5` and
+  `from-json5` as well. All four locales now list the six commands, describe their shared
+  options, and a new test in `tests/test_cli_parity_gate.py` derives the registered verbs from
+  `app.py` and requires the overview table to match in both directions; the `cli-parity` hook
+  also fires on the four guide pages.
+
 - **Built docs navigation now lists the format and pyq guides** —
   `scripts/build-docs.py::LOCALE_NAV` is the only navigation the four locale sites read, yet it
   omitted `guides/formats.md` and `guides/pyq.md` in every locale, leaving `pyq.md` with no
