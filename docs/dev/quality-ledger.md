@@ -17197,3 +17197,18 @@ keeps it passing even when the hidden dir is empty) and add a guard in
 `tests/test_runtime_evidence_switch.py` that parses both workflows and requires the opt-in on
 every upload of `.runtime-evidence-artifacts/`. No gate threshold, measurement or baseline
 changed.
+
+### (qe) Refuse missing evidence artifacts and gate hidden-directory uploads (2026-12-31)
+
+(qd) added `include-hidden-files: true` to the two workflows uploading
+`.runtime-evidence-artifacts/`, but `.github/workflows/ci.yml` kept `if-no-files-found: warn`,
+so a future gate that stopped writing its report would still leave the `Runtime evidence` job
+green with a warning, and a new workflow uploading any dot-directory could silently drop the
+same kind of evidence. The enforcement upload now sets `if-no-files-found: error`, matching the
+manual refresh channel. The guard in `tests/test_runtime_evidence_switch.py` was generalized
+from that one directory name to every `actions/upload-artifact` step across
+`.github/workflows/*.yml` whose `path` ends with `/` and contains a dot-prefixed directory
+segment. Mutation-checked: the probe matches `.hidden-out/` and leaves explicit hidden file
+paths (`.ci/ir-baseline.json`, verified to upload its 1,749-byte artifact on run 52326334103
+without the opt-in) and normal directories (`dist/`) alone. No threshold, measurement or
+baseline changed.
