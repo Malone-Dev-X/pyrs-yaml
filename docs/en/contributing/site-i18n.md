@@ -8,13 +8,18 @@ status: new
 
 ## Site-wide i18n
 
-The pyrs-yaml documentation site supports **site-wide internationalization** using the Material theme's built-in i18n. Users can view docs in English (`en`), Chinese (`zh-CN`), Japanese (`ja-JP`), and Korean (`ko-KR`).
+The pyrs-yaml documentation site ships in four locales — English (`en`), Chinese (`zh`),
+Japanese (`ja`) and Korean (`ko`). `scripts/build-docs.py` builds each locale as its own
+Zensical site with its own `LOCALE_NAV` page list and `theme.language`, so every page's
+`<html lang>` matches its language and no two locales share a navigation tree.
 
 See the runtime error-message i18n guide at [guides/i18n.md](../guides/i18n.md) for `set_language()` / `get_language()`.
 
 ### How It Works
 
-Each language gets its own URL path (`/zh-CN/`, `/ja-JP/`, `/ko-KR/`) and shares one navigation with a language switcher in the top-right corner, configured in `zensical.toml`:
+Each locale is built into `site/<code>/` and published under `/pyrs-yaml/<code>/` (so `en` is
+`/pyrs-yaml/en/`, `zh` is `/pyrs-yaml/zh/`, and so on). The language switcher in the top-right
+corner reads the `alternate` list in `zensical.toml`:
 
 ```toml title="zensical.toml i18n config"
 [project.extra]
@@ -26,15 +31,19 @@ alternate = [
 ]
 ```
 
+`build_locale` sets `docs_dir`, `site_dir`, `theme.language`, `edit_uri` and `nav` for the locale
+it is building, so the page list has one authority (`LOCALE_NAV`) and each locale owns its
+navigation instead of sharing one.
+
 ### Directory Structure
 
-Each locale lives under `docs/<lang>/` mirroring the English `docs/en/` tree:
+Each locale lives under `docs/<code>/` mirroring the English `docs/en/` tree:
 
 ```text title="Locale directory structure"
 docs/en/  (canonical English)
-docs/zh-CN/  (or docs/zh/)
-docs/ja/  (or docs/ja-JP)
-docs/ko/  (or docs/ko-KR)
+docs/zh/
+docs/ja/
+docs/ko/
 ```
 
 ### Frontmatter
@@ -73,7 +82,7 @@ uv run --group docs python -m zensical serve --config-file zensical.toml --dirty
 
 | Issue | Solution |
 |-------|----------|
-| Language switcher not showing | Ensure `i18n` block is configured and every `alternate_languages.lang` has a matching directory |
+| Language switcher not showing | Ensure `[project.extra] alternate` in `zensical.toml` lists every locale with a `link` matching its built `/pyrs-yaml/<code>/` site |
 | Broken links | Verify internal links use relative paths (no lang prefix) |
 | Frontmatter not parsed | Every file starts with `---` before any markdown content |
 | Search not per-language | Rebuild with `uv run --group docs python scripts/build-docs.py` |

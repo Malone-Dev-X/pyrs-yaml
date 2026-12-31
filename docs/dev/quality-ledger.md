@@ -17355,3 +17355,21 @@ floor, show the twelve-crate tree, the nextest and prek commands, the matrix pla
 in `TIER_PAGES`, which is why the zh copy's "4 Python versions" stayed green; zh is now listed
 and a test requires every `docs/*/contributing/tests.md` to be in the tuple. No gate threshold
 changed.
+
+### (qo) Correct the site-i18n pages to the layout and keys the build actually uses (2026-12-31)
+
+All four `docs/<locale>/contributing/site-i18n.md` pages described a site that is not built:
+language URLs `/zh-CN/`, `/ja-JP/`, `/ko-KR/` where the built sites live at `/zh/`, `/ja/`,
+`/ko/`; directory alternatives `docs/zh-CN/`, `docs/ja-JP/`, `docs/ko-KR/` that the tree does not
+hold; "shares one navigation" where `scripts/build-docs.py::build_locale` builds each locale as
+its own Zensical site with its own `LOCALE_NAV` and `theme.language`; an `i18n` block with
+`alternate_languages.lang` that `zensical.toml` does not carry (the real key is
+`[project.extra] alternate` with `name`/`link`/`lang`); and MkDocs as the generator, which three
+localized headings and the four `guides/i18n.md` links named while the build invokes Zensical.
+The pages now state the built `/pyrs-yaml/<code>/` URLs, the per-locale build and
+`[project.extra] alternate` switcher, `docs/{en,zh,ja,ko}/` and Zensical. New gates in
+`tests/test_contributing_docs_gate.py` derive the locale codes from
+`scripts/build-docs.py::LOCALES`, compare the `alternate` links with `zensical.toml`, and reject
+`docs/<missing>/` references, language-tag URLs, `alternate_languages`, `MkDocs` and a missing
+`LOCALE_NAV` mention; run against the pre-change pages they report `docs/zh-CN/`, the three
+stale URLs, `alternate_languages` and the absent `LOCALE_NAV`. No gate threshold changed.

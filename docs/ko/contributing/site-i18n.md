@@ -7,15 +7,20 @@ tags:
 status: new
 ---
 
-## 사이트 전체 i18n (MkDocs)
+## 사이트 전체 i18n
 
-pyrs-yaml 문서 사이트는 MkDocs Material 테마의 내장 i18n을 사용하여 **사이트 전체 국제화**를 지원합니다. 사용자는 영어(`en`), 중국어(`zh-CN`), 일본어(`ja-JP`), 한국어(`ko-KR`)로 문서를 볼 수 있습니다.
+pyrs-yaml 문서 사이트는 영어(`en`), 중국어(`zh`), 일본어(`ja`), 한국어(`ko`)의 4개 언어로
+제공됩니다. `scripts/build-docs.py`가 각 로케일을 자체 `LOCALE_NAV` 페이지 목록과
+`theme.language`를 가진 독립된 Zensical 사이트로 빌드하므로, 각 페이지의 `<html lang>`이 해당
+언어와 일치하며 로케일 간에 내비게이션 트리를 공유하지 않습니다.
 
 런타임 에러 메시지 i18n 가이드는 [guides/i18n.md](../guides/i18n.md)에서 `set_language()` / `get_language()`를 참조하세요.
 
 ### How It Works
 
-각 언어는 고유한 URL 경로(`/zh-CN/`, `/ja-JP/`, `/ko-KR/`)를 가지며, `zensical.toml`에 구성된 언어 전환기를 오른쪽 상단에 공유합니다:
+각 로케일은 `site/<code>/`로 빌드되어 `/pyrs-yaml/<code>/` 아래에 게시됩니다(`en`은
+`/pyrs-yaml/en/`, `zh`는 `/pyrs-yaml/zh/`). 오른쪽 상단의 언어 전환기는 `zensical.toml`의
+`alternate` 목록을 읽습니다:
 
 ```toml title="zensical.toml i18n 설정"
 [project.extra]
@@ -27,15 +32,19 @@ alternate = [
 ]
 ```
 
+`build_locale`은 빌드 중인 로케일에 `docs_dir`, `site_dir`, `theme.language`, `edit_uri`,
+`nav`를 설정하므로 페이지 목록의 권위는 `LOCALE_NAV` 하나뿐이며, 내비게이션은 공유되지 않고
+각 로케일이 자체적으로 가집니다.
+
 ### Directory Structure
 
-각 로케일은 `docs/<lang>/` 아래에 있으며, 영어 `docs/en/` 트리를 미러링합니다:
+각 로케일은 `docs/<code>/` 아래에 있으며, 영어 `docs/en/` 트리를 미러링합니다:
 
 ```text title="로케일 디렉터리 구조"
 docs/en/  (canonical English)
-docs/zh-CN/  (or docs/zh/)
-docs/ja/  (or docs/ja-JP)
-docs/ko/  (or docs/ko-KR)
+docs/zh/
+docs/ja/
+docs/ko/
 ```
 
 ### Frontmatter
@@ -73,7 +82,7 @@ uv run --group docs python -m zensical serve --config-file zensical.toml --dirty
 
 | 문제 | 해결 방법 |
 |-------|----------|
-| 언어 전환기가 표시되지 않음 | `i18n` 블록이 구성되어 있고 모든 `alternate_languages.lang`에 일치하는 디렉토리가 있는지 확인하세요 |
+| 언어 전환기가 표시되지 않음 | `zensical.toml`의 `[project.extra] alternate`에 모든 로케일이 나열되고 각 `link`가 해당 로케일의 빌드된 `/pyrs-yaml/<code>/` 사이트와 일치하는지 확인하세요 |
 | 깨진 링크 | 내부 링크가 상대 경로(언어 접두사 없음)를 사용하는지 확인하세요 |
 | 프론트매터가 파싱되지 않음 | 모든 파일이 마크다운 콘텐츠 전에 `---`로 시작하는지 확인하세요 |
 | 언어별 검색이 작동하지 않음 | `uv run --group docs python scripts/build-docs.py`로 다시 빌드하세요 |

@@ -18,6 +18,14 @@ status: new
 
 #### 修正
 
+- **サイト全体 i18n のドキュメントが実際のビルド結果を記載するようになった** —— 4 言語の
+  `docs/<locale>/contributing/site-i18n.md` は、ビルドされない `/zh-CN/` URL と `docs/zh-CN/`
+  ディレクトリ、共有ナビゲーション（実際は `scripts/build-docs.py` が各ロケールを独立した
+  Zensical サイトとして `LOCALE_NAV` 付きでビルド）、`zensical.toml` にない
+  `alternate_languages` キー、生成器としての MkDocs を記載していました。現在は
+  `/pyrs-yaml/<code>/`、`[project.extra] alternate`、`docs/{en,zh,ja,ko}/`、Zensical を記載し、
+  `tests/test_contributing_docs_gate.py` が `LOCALES` と `zensical.toml` から導出します。
+
 - **コントリビュータ向けドキュメントが実際の MSRV、構成、CI マトリクス、PyO3 API を記載するようにな
   った** —— 4 言語の `docs/<locale>/contributing/{setup,tests,standards}.md` は、モノレポ以前の
   `src/` ツリー、マニフェストの `1.96` と食い違う `Rust >= 1.70`、「8 バージョン × 3 OS = 12 セル」
