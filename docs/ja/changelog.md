@@ -18,6 +18,22 @@ status: new
 
 #### 修正
 
+- **stub 型チェッカーのオーバーレイ版を一致させるゲートを追加** ——
+  `mypy==2.4.0` と `ty==0.0.85` は `.github/workflows/validate.yml`、`AGENTS.md`、
+  `scripts/check_stub_types.py` の三か所に単一の権威なしで記述されていた。
+  `tests/test_stub_types_gate.py` のガードが三か所すべてで各チェッカーの版が一つだけ
+  一致することを要求する。
+
+- **JSON Schema コーパスが空のリモート参照ケースを合格と数えなくなった** ——
+  `dynamicRef.json` の 5 グループ・13 ケースは `localhost:1234` から兄弟スキーマを HTTP で
+  取得するが、`Document.validate` はリモート resolver を公開していない。各ケースは
+  4 秒の接続タイムアウト（計 53.22 s）の後に `Unresolvable` を投げ、無効を期待する
+  8 ケースはそのエラーだけで見かけ上の合格になっていた。さらに有効を期待する 5 ケースは
+  未実装の `$dynamicRef` 機能に誤って帰属されていた。これらを明示的なリモート取得境界
+  として切り出し、ファイルごとに 1 つの代表プローブを残し、境界外で `Unresolvable` が
+  出た場合は失敗とする。ローカルで解決できる 31 ケースは引き続き全件検証し、コーパス
+  スイートの所要時間は 58.19 s から 9.37 s へ短縮された。
+
 - **隠しディレクトリの成果物アップロードを全 workflow でゲート化** —— Runtime evidence の
   アップロード修正の追跡として、`.github/workflows/ci.yml` の証跡アップロードを
   `if-no-files-found: warn` から `error` へ変更した。報告書やサンプルが欠けた場合、

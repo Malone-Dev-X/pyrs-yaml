@@ -18,6 +18,21 @@ status: new
 
 #### 수정
 
+- **stub 타입 검사기 오버레이 버전 일치 게이트 추가** —— `mypy==2.4.0`과 `ty==0.0.85`이
+  단일 기준 없이 `.github/workflows/validate.yml`, `AGENTS.md`,
+  `scripts/check_stub_types.py` 세 곳에 하드코딩되어 있었다.
+  `tests/test_stub_types_gate.py`의 가드가 세 곳에서 각 검사기의 버전이 하나로 일치하도록
+  강제한다.
+
+- **JSON Schema 코퍼스가 공허한 원격 참조 케이스를 통과로 인정하지 않음** ——
+  `dynamicRef.json`의 5개 그룹·13개 케이스는 `localhost:1234`에서 형제 스키마를 HTTP로
+  가져오지만 `Document.validate`는 원격 resolver를 노출하지 않는다. 각 케이스는 4초 연결
+  타임아웃(총 53.22 s) 끝에 `Unresolvable`을 던졌고, 무효를 기대한 8개 케이스는 그 오류만으로
+  공허하게 통과했으며 유효를 기대한 5개 케이스는 미구현 `$dynamicRef` 기능으로 오인되었다.
+  이제 이들을 명시적 원격 조회 경계로 분리해 파일별 대표 프로브 1개만 남기고, 경계 밖에서
+  `Unresolvable`이 발생하면 실패로 처리한다. 로컬에서 해석되는 31개 케이스는 그대로 전수
+  검증하며 코퍼스 스위트 소요 시간은 58.19 s에서 9.37 s로 단축되었다.
+
 - **숨김 디렉터리 산출물 업로드를 모든 workflow에서 게이트로 강제** —— Runtime evidence 업로드
   수정의 후속으로 `.github/workflows/ci.yml`의 증거 업로드를 `if-no-files-found: warn`에서
   `error`로 변경했다. 보고서나 샘플이 없으면 경고만으로 통과하지 않고 job이 실패한다.

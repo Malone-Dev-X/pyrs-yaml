@@ -17212,3 +17212,31 @@ segment. Mutation-checked: the probe matches `.hidden-out/` and leaves explicit 
 paths (`.ci/ir-baseline.json`, verified to upload its 1,749-byte artifact on run 52326334103
 without the opt-in) and normal directories (`dist/`) alone. No threshold, measurement or
 baseline changed.
+
+### (qf) Stop crediting vacuous JSON Schema remote-ref cases (2026-12-31)
+
+Profiling the Python suite showed one case taking 53.17 s of its 267.23 s:
+`test_corpus_file[dynamicRef.json]` in `tests/test_document_validate_suite.py`. Measured per
+case: 13 of its 44 cases raise `_WrappedReferencingError: Unresolvable` after a four-second
+connection timeout to `localhost:1234` (53.22 s), because their schemas fetch sibling
+documents (`tree.json`, `extendible-dynamic-ref.json`, `detached-dynamicref.json`) and
+`Document.validate` exposes no remote resolver. Eight of those expect an invalid instance and
+were credited on the retrieval error alone - vacuous passes of the exact kind the same file
+already refused for `refRemote.json`; the other five were listed in `EXCLUDED_CASES` as an
+unimplemented `$dynamicRef` feature, also a misdiagnosis. The 31 remaining local cases all
+agree with the corpus genuinely. Decision: name the five remote groups explicitly as part of
+the retrieval boundary (13 cases asserted in both directions, 5 valid / 8 invalid), probe
+one representative valid case per remote file to keep the boundary live, stop crediting the
+other 12 cases, and turn any `Unresolvable` error outside the boundary into a hard failure.
+Measured after: the corpus suite dropped from 58.19 s to 9.37 s (47 to 48 tests), removing
+about 49 s from the full Python run without weakening any locally resolvable assertion.
+
+### (qg) Keep the stub checker overlay pins in agreement (2026-12-31)
+
+`mypy==2.4.0` and `ty==0.0.85` are pinned in three surfaces with no authority between them:
+`.github/workflows/validate.yml` (`uv --with` overlays), `AGENTS.md` (the documented local
+command) and `scripts/check_stub_types.py` (its usage docstring). Neither checker is a project
+dependency, so a pin moved on one surface alone would leave the other two claiming a version
+nobody measured, with every gate still green. `tests/test_stub_types_gate.py` now parses all
+three surfaces and requires exactly one pin per checker in each, identical across the set.
+Mutation-checked: replacing one `mypy==2.4.0` in `validate.yml` with `2.5.0` reddens the guard.
