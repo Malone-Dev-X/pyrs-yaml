@@ -24,7 +24,8 @@ status: new
 
 ### 통합
 
-고급 기능 — 사용자 정의 스키마, 플러그인 개발, 커뮤니티 플러그인, 설정 관리, Markdown 프론트매터, i18n 오류 메시지, NumPy ndarray 지원.
+고급 기능 — 사용자 정의 스키마, 플러그인 개발, 커뮤니티 플러그인, 설정 관리, Markdown 프론트매터,
+i18n 오류 메시지, NumPy 및 Pydantic 통합, 형식 변환, 명령줄 도구.
 
 - [사용자 정의 스키마](custom-schema.md) — 타입 해석용 사용자 정의 YAML 스키마 정의
 - [플러그인 개발](plugin-development.md) — 사용자 정의 태그 핸들러와 노드 타입 구축
@@ -34,3 +35,6 @@ status: new
 - [i18n 오류 메시지](i18n.md) — 오류 메시지 지역화
 - [NumPy ndarray](numpy.md) — numpy 배열을 YAML로 직렬화
 - [Pydantic 통합](pydantic.md) — YAML을 Pydantic 모델로 파싱하고 BaseSettings를 로드합니다
+- [TOML, JSON, INI 형식](formats.md) — YAML을 편집 가능한 표현으로 유지하며 TOML, JSON, CSV/TSV, INI 교환
+- [명령줄 도구](cli.md) — 셸에서 문서 검사 및 편집
+- [pyq - Rust 네이티브 CLI](pyq.md) — Python 런타임 없이 jq/yq 스타일 처리

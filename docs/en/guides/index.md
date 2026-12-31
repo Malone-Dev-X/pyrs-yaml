@@ -23,7 +23,9 @@ Core YAML operations — parsing, serialization, round-trip preservation, in-pla
 
 ### Integrations
 
-Advanced features — custom schemas, plugin development, community plugins, configuration management, markdown frontmatter, i18n error messages, and NumPy ndarray support.
+Advanced features — custom schemas, plugin development, community plugins, configuration management,
+markdown frontmatter, i18n error messages, NumPy and Pydantic integration, format interchange, and the
+command-line tools.
 
 - [Custom Schemas](custom-schema.md) — Define custom YAML schemas for type resolution
 - [Plugin Development](plugin-development.md) — Build custom tag handlers and node types
@@ -33,3 +35,6 @@ Advanced features — custom schemas, plugin development, community plugins, con
 - [i18n Error Messages](i18n.md) — Localize error messages
 - [NumPy ndarray](numpy.md) — Serialize numpy arrays to YAML
 - [Pydantic Integration](pydantic.md) — Parse YAML into Pydantic models and load BaseSettings
+- [TOML, JSON & INI Formats](formats.md) — Exchange TOML, JSON, CSV/TSV and INI while keeping YAML editable
+- [Command-Line Interface](cli.md) — Inspect and edit documents from the shell
+- [pyq - the Rust CLI](pyq.md) — jq/yq-style processing without a Python runtime
