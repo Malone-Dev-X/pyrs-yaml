@@ -113,4 +113,5 @@ jobs:
           path: |
             .ci/runtime-evidence-baseline.json
             .runtime-evidence-artifacts/
+          include-hidden-files: true
           if-no-files-found: error

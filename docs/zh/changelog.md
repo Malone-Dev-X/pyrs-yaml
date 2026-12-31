@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **Runtime evidence 证据工件不再被静默丢弃** —— 门禁将报告与样本写入隐藏目录
+  `.runtime-evidence-artifacts/`，而 `actions/upload-artifact@v7` 默认排除隐藏文件。
+  CI run 52864353552 中 `Runtime evidence` 任务通过，但上传步骤报
+  `No files were found with the provided path` 且未生成任何工件。现已在
+  `.github/workflows/ci.yml` 与 `.github/workflows/runtime-evidence-baseline.yml` 的对应步骤
+  设置 `include-hidden-files: true`，并由 `tests/test_runtime_evidence_switch.py` 防止回归。
+
 - **crate 目录统一规范已落盘并纳入门禁** —— `AGENTS.md` 记录 `crates/*` 统一布局
   （`src/` 兄弟单元测试模块与纯逻辑文件，可选 `tests/`、`examples/`、`benches/` 仅含
   顶层 `.rs` 且不得为空目录），并由 `scripts/check_crate_layout.py` 与 prek 钩子执行。

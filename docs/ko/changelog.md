@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **Runtime evidence 산출물이 조용히 누락되지 않도록 수정** —— gate는 보고서와 샘플을 숨김
+  디렉터리 `.runtime-evidence-artifacts/`에 기록하지만 `actions/upload-artifact@v7`은 기본값으로
+  숨김 파일을 제외한다. CI run 52864353552에서 `Runtime evidence` job은 성공했으나 업로드가
+  `No files were found with the provided path` 경고를 내며 산출물을 전혀 만들지 않았다.
+  `.github/workflows/ci.yml`과 `.github/workflows/runtime-evidence-baseline.yml`의 해당 단계에
+  `include-hidden-files: true`를 설정하고 `tests/test_runtime_evidence_switch.py`로 회귀를
+  막는다.
+
 - **crate 디렉터리 통합 규칙을 게이트로 강제** —— `AGENTS.md`에 `crates/*` 표준 배치
   (`src/` 형제 단위 테스트 모듈과 순수 로직 파일, 선택적 `tests/`, `examples/`,
   `benches/`는 최상위 `.rs`만 허용하고 빈 디렉터리 금지)를 기록하고

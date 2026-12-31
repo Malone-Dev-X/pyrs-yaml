@@ -18,6 +18,15 @@ status: new
 
 #### 修正
 
+- **Runtime evidence の成果物が黙って捨てられなくなった** —— gate は報告書とサンプルを隠し
+  ディレクトリ `.runtime-evidence-artifacts/` に書き出すが、`actions/upload-artifact@v7` は
+  既定で隠しファイルを除外する。CI run 52864353552 では `Runtime evidence` job が成功した
+  にもかかわらずアップロードが `No files were found with the provided path` と警告し、
+  成果物が一切生成されなかった。`.github/workflows/ci.yml` と
+  `.github/workflows/runtime-evidence-baseline.yml` の該当ステップに
+  `include-hidden-files: true` を設定し、`tests/test_runtime_evidence_switch.py` で回帰を
+  防止する。
+
 - **crate ディレクトリの統一規約をゲート化** —— `AGENTS.md` に `crates/*` の標準配置
   （`src/` の兄弟ユニットテスト-module と純粋なロジックファイル、任意の
   `tests/`、`examples/`、`benches/` はトップレベル `.rs` のみで空ディレクトリ禁止）を
