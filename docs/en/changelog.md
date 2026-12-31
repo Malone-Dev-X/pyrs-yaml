@@ -60,6 +60,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   6.0.4` on publish run 45136780406). `scripts/check_authority_bounds.py` now verifies both the
   four-surface caps and the exact pins; no workflow file changed.
 
+- **`pyq` no longer overflows the stack in Windows debug builds** — Windows reserves 1 MiB for
+  the main thread (`/STACK` default) against Linux's 8 MiB; debug builds of clap's command tree
+  exceeded 1 MiB and killed `pyq` with `STATUS_STACK_OVERFLOW` before argv was parsed (23 of 77
+  `pyrs-yaml-cli` integration tests failed on this host). `crates/pyrs-yaml-cli/src/main.rs`
+  now runs `main_from_env` on an 8 MiB thread; library behaviour and the release binary are
+  unchanged.
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

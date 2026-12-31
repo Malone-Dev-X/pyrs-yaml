@@ -61,6 +61,13 @@ status: new
   （実測：publish run 45136780406 の `PyYAML 6.0.4`）。`scripts/check_authority_bounds.py`
   が四か所の上限と固定版の両方を検証するようになり、workflow ファイルの変更はない。
 
+- **Windows のデバッグ版 `pyq` でスタックオーバーフローが発生しなくなった** ——
+  Windows はメインスレッドに 1 MiB（`/STACK` 既定）を確保し、Linux の 8 MiB と異なる。
+  デバッグ版では clap のコマンドツリーが 1 MiB を超え、argv を解釈する前に
+  `STATUS_STACK_OVERFLOW` で終了した（本環境で `pyrs-yaml-cli` 統合テスト 77 件中
+  23 件が失敗）。`crates/pyrs-yaml-cli/src/main.rs` で `main_from_env` を 8 MiB の
+  スレッド上で起動するよう変更した；ライブラリの挙動とリリース版バイナリは不変。
+
 ### [v0.20.5] — 2026-12-29
 
 <details markdown="1">

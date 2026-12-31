@@ -17162,3 +17162,19 @@ precisely when the lock has multiple versions; `tests/test_authority_bounds_gate
 pin-drift/marker mutations. Decision: exact pins live only in the wheel-leg requirements file,
 derived from `uv.lock`, while the PR matrix keeps installing from the lock itself - one measured
 authority set on both sides, with patch-level drift closed.
+
+### (qc) Give the Windows `pyq` binary a Linux-sized stack (2026-12-31)
+
+(qa) recorded a Windows-only abort in `pyrs-yaml-cli` integration tests and left it outside
+that refactor. Reproduced on this host: `target/debug/pyq.exe --version` and 23 of the 77
+`cli` integration tests died with `thread 'main' has overflowed its stack` (exit
+`-1073741571`, `STATUS_STACK_OVERFLOW`), while `target/release/pyq.exe --version` printed
+`pyq 0.20.5`. The PE optional header of both binaries reserves 1 MiB for the main thread
+(the MSVC linker default), whereas Linux CI gives it 8 MiB; debug builds of clap's command
+tree exceed 1 MiB before argv is parsed. `crates/pyrs-yaml-cli/src/main.rs` now spawns
+`main_from_env` on a thread with an 8 MiB stack and exits 101 if that thread panics, so both
+hosts run the entry point with the same stack budget and the library surface is untouched.
+Measured after the change: 177/177 `pyrs-yaml-cli` tests and 1244/1244 `cargo nextest run
+--all` pass, with `cargo fmt --check` and `cargo clippy --all --all-targets -- -D warnings`
+clean. Decision: fix the binary entry point rather than raising the PE `/STACK` for every
+Windows binary or reshaping the clap command tree.
