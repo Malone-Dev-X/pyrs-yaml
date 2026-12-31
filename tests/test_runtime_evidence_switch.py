@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+import yaml
+
 REPO = Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "runtime_evidence_gate.py"
 CI = REPO / ".github" / "workflows" / "ci.yml"
@@ -114,3 +116,24 @@ def test_the_refresh_channel_is_manual_and_never_pushes():
     assert not any(line.strip().startswith("git push") for line in text.splitlines())
     for input_name in ("accept_drift", "rotate_holdout", "accept_holdout_change"):
         assert input_name in text
+
+
+def test_hidden_evidence_dir_is_uploaded_with_hidden_files_enabled():
+    """`upload-artifact@v7` skips dot directories unless `include-hidden-files: true`.
+
+    On CI run 52864353552 the Runtime evidence job succeeded and wrote its report and
+    samples under `.runtime-evidence-artifacts/`, yet the upload step warned "No files
+    were found" and no artifact was produced. Both workflows that upload that directory
+    must opt in so the evidence report is never silently dropped.
+    """
+    for path in (CI, REFRESH):
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        uploads = [
+            step
+            for job in (document.get("jobs") or {}).values()
+            for step in (job.get("steps") or [])
+            if str(step.get("uses", "")).startswith("actions/upload-artifact")
+            and ".runtime-evidence-artifacts/" in str((step.get("with") or {}).get("path", ""))
+        ]
+        assert uploads, f"no upload of .runtime-evidence-artifacts/ in {path.name}"
+        assert all((step.get("with") or {}).get("include-hidden-files") is True for step in uploads), path.name
