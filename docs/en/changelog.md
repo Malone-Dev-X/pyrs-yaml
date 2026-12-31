@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Built docs navigation now lists the format and pyq guides** —
+  `scripts/build-docs.py::LOCALE_NAV` is the only navigation the four locale sites read, yet it
+  omitted `guides/formats.md` and `guides/pyq.md` in every locale, leaving `pyq.md` with no
+  inbound link anywhere in `docs/`; a stale, unused `nav` block in `zensical.toml` still named
+  both and hid the gap. The dead copy is removed, each locale's `guides/index.md` now links the
+  formats, CLI and pyq guides, and `nav_findings()` plus `tests/test_docs_nav_gate.py` fail on
+  unlisted pages, dangling entries, duplicates or locale drift before a build.
+
 - **Stub checker overlay pins are now checked for agreement** — `mypy==2.4.0` and `ty==0.0.85`
   appear in `.github/workflows/validate.yml`, `AGENTS.md` and `scripts/check_stub_types.py`
   with no single source of truth; a guard in `tests/test_stub_types_gate.py` now requires one

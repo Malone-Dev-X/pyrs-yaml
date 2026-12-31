@@ -18,6 +18,15 @@ status: new
 
 #### 修正
 
+- **ビルド済みサイトのナビゲーションが形式ガイドと pyq ガイドを列挙するようになった** ——
+  4 ロケールのサイトが読むナビゲーションは `scripts/build-docs.py::LOCALE_NAV` のみだが、
+  全ロケールで `guides/formats.md` と `guides/pyq.md` が欠けており、`pyq.md` は `docs/` 内に
+  被リンクが一切なかった。`zensical.toml` に残る未使用の `nav` 複製が両ページを列挙して
+  いたため、テキスト検索では欠落が見えなかった。この死んだ複製を削除し、各ロケールの
+  `guides/index.md` に形式・CLI・pyq ガイドへのリンクを追加し、
+  `nav_findings()` と `tests/test_docs_nav_gate.py` で未列挙ページ、存在しない参照、
+  重複、ロケール間のずれをビルド前に検出するようにした。
+
 - **stub 型チェッカーのオーバーレイ版を一致させるゲートを追加** ——
   `mypy==2.4.0` と `ty==0.0.85` は `.github/workflows/validate.yml`、`AGENTS.md`、
   `scripts/check_stub_types.py` の三か所に単一の権威なしで記述されていた。

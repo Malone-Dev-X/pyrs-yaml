@@ -17240,3 +17240,21 @@ dependency, so a pin moved on one surface alone would leave the other two claimi
 nobody measured, with every gate still green. `tests/test_stub_types_gate.py` now parses all
 three surfaces and requires exactly one pin per checker in each, identical across the set.
 Mutation-checked: replacing one `mypy==2.4.0` in `validate.yml` with `2.5.0` reddens the guard.
+
+### (qh) Give the built docs navigation one authority and list the orphaned guides (2026-12-31)
+
+`scripts/build-docs.py::LOCALE_NAV` is the only navigation the deployed site reads: `build_locale`
+replaces the config's `nav` with it for every locale. Measured before this change: every locale
+held 41 Markdown pages, while `LOCALE_NAV` named 35; `guides/formats.md` and `guides/pyq.md`
+existed in all four locales but appeared in neither the built navigation nor `guides/index.md`,
+so `pyq.md` had no inbound link anywhere in `docs/`. A stale copy of the navigation in
+`zensical.toml` did list both pages, which is why a text search found them and the omission
+stayed invisible; the build then overwrote that list per locale. Decision: delete the dead `nav`
+block from `zensical.toml`, list both guides in all four `LOCALE_NAV` trees and in each locale's
+`guides/index.md` (which was also missing the CLI guide), and add `nav_findings()` to
+build-docs.py plus `tests/test_docs_nav_gate.py` so a page added without a nav entry, a nav entry
+without a page, a duplicate listing or a locale-specific drift fails before a build. Measured
+after: `nav_findings(REPO_ROOT) == []`, `scripts/build-docs.py` built all four locales with
+`--strict` and exited 0, and each built `index.html` links `guides/formats/` and `guides/pyq/`.
+The `tomli_w` and `tomllib` imports moved into `build_locale` so loading the module needs only
+the standard library.
