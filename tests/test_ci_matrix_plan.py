@@ -515,6 +515,7 @@ TIER_PAGES = (
     "docs/en/contributing/tests.md",
     "docs/ja/contributing/tests.md",
     "docs/ko/contributing/tests.md",
+    "docs/zh/contributing/tests.md",
 )
 
 
@@ -564,3 +565,14 @@ def test_a_stale_or_reworded_tier_bullet_is_named():
     reworded = "- **Python**: pytest across the supported interpreters on every OS"
     with pytest.raises(AssertionError, match="expected \\(interpreters, OSes, cells\\)"):
         stated_tier(reworded)
+
+
+def test_the_tier_page_list_covers_every_locale():
+    """The zh copy read "4 Python versions x 3 OSes" behind a green gate because it was not listed."""
+    pages = sorted(
+        str(path.relative_to(REPO_ROOT)).replace("\\", "/")
+        for path in (REPO_ROOT / "docs").glob("*/contributing/tests.md")
+    )
+    assert pages, "no locale contributing/tests.md pages found"
+    missing = sorted(set(pages) - set(TIER_PAGES))
+    assert not missing, f"locale pages outside the tier gate: {missing}"
