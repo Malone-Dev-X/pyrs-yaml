@@ -9,13 +9,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import tomli_w
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib  # Python < 3.11
-
 LOCALES = [
     {"code": "en", "name": "English", "lang": "en"},
     {"code": "zh", "name": "中文", "lang": "zh"},
@@ -55,7 +48,9 @@ LOCALE_NAV = {
                         {"i18n Error Messages": "guides/i18n.md"},
                         {"NumPy ndarray": "guides/numpy.md"},
                         {"Pydantic Integration": "guides/pydantic.md"},
+                        {"TOML, JSON & INI Formats": "guides/formats.md"},
                         {"Command-Line Interface": "guides/cli.md"},
+                        {"pyq - Rust CLI": "guides/pyq.md"},
                     ]
                 },
             ]
@@ -120,7 +115,9 @@ LOCALE_NAV = {
                         {"i18n 错误消息": "guides/i18n.md"},
                         {"NumPy ndarray": "guides/numpy.md"},
                         {"Pydantic 集成": "guides/pydantic.md"},
+                        {"TOML、JSON 与 INI 格式": "guides/formats.md"},
                         {"命令行工具": "guides/cli.md"},
+                        {"pyq - Rust 原生 CLI": "guides/pyq.md"},
                     ]
                 },
             ]
@@ -185,7 +182,9 @@ LOCALE_NAV = {
                         {"i18n エラーメッセージ": "guides/i18n.md"},
                         {"NumPy ndarray": "guides/numpy.md"},
                         {"Pydantic 統合": "guides/pydantic.md"},
+                        {"TOML・JSON・INI 形式": "guides/formats.md"},
                         {"コマンドラインツール": "guides/cli.md"},
+                        {"pyq - Rust ネイティブ CLI": "guides/pyq.md"},
                     ]
                 },
             ]
@@ -250,7 +249,9 @@ LOCALE_NAV = {
                         {"i18n 오류 메시지": "guides/i18n.md"},
                         {"NumPy ndarray": "guides/numpy.md"},
                         {"Pydantic 통합": "guides/pydantic.md"},
+                        {"TOML, JSON, INI 형식": "guides/formats.md"},
                         {"명령줄 도구": "guides/cli.md"},
+                        {"pyq - Rust 네이티브 CLI": "guides/pyq.md"},
                     ]
                 },
             ]
@@ -289,7 +290,55 @@ LOCALE_NAV = {
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+def nav_pages(nav):
+    """Every page path a nav tree names, in document order."""
+    pages = []
+    for entry in nav:
+        for value in entry.values():
+            if isinstance(value, str):
+                pages.append(value)
+            else:
+                pages.extend(nav_pages(value))
+    return pages
+
+
+def nav_findings(root):
+    """Pages the per-locale nav drops, entries that name no page, and duplicate listings.
+
+    `navigation.indexes` attaches a section's `index.md` to the section itself, so a page named
+    `index.md` is reachable without being listed. Every other Markdown page must appear in that
+    locale's nav exactly once, and every nav target must exist on disk: a page present on disk but
+    absent here builds successfully and is linked from nowhere, which is how `guides/formats.md`
+    and `guides/pyq.md` shipped unlinked in all four locales.
+    """
+    findings = []
+    for locale in LOCALES:
+        code = locale["code"]
+        docs_dir = root / "docs" / code
+        pages = nav_pages(LOCALE_NAV[code])
+        listed = set(pages)
+        for duplicate in sorted({page for page in pages if pages.count(page) > 1}):
+            findings.append(f"[{code}] listed more than once: {duplicate}")
+        disk = {path.relative_to(docs_dir).as_posix() for path in docs_dir.rglob("*.md")}
+        for dangling in sorted(listed - disk):
+            findings.append(f"[{code}] nav names a missing page: {dangling}")
+        for unlisted in sorted(disk - listed):
+            if unlisted == "index.md" or unlisted.endswith("/index.md"):
+                continue
+            findings.append(f"[{code}] page missing from nav: {unlisted}")
+    return findings
+
+
 def build_locale(locale):
+    # Imported here, not at module scope: the navigation gate and the tests that load this module
+    # need nothing but the standard library, so importing it must not require the docs group.
+    import tomli_w
+
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib  # Python < 3.11
+
     locale_code = locale["code"]
     print(f"  Building {locale['name']} ({locale_code})...")
 
@@ -328,6 +377,12 @@ def build_locale(locale):
 
 
 def main():
+    findings = nav_findings(PROJECT_ROOT)
+    if findings:
+        for finding in findings:
+            print(f"  ERROR: {finding}", file=sys.stderr)
+        print("the navigation does not cover the pages it builds", file=sys.stderr)
+        sys.exit(1)
     success = True
     for locale in LOCALES:
         if not build_locale(locale):

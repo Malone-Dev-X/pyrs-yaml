@@ -24,7 +24,8 @@ status: new
 
 ### 集成
 
-高级功能 — 自定义 Schema、插件开发、社区插件、配置管理、Markdown 头信息、i18n 错误消息和 NumPy ndarray 支持。
+高级功能 — 自定义 Schema、插件开发、社区插件、配置管理、Markdown 头信息、i18n 错误消息、NumPy 与
+Pydantic 集成、格式互换以及命令行工具。
 
 - [自定义 Schema](custom-schema.md) — 定义自定义 YAML Schema 用于类型解析
 - [插件开发](plugin-development.md) — 构建自定义标签处理器和节点类型
@@ -34,3 +35,6 @@ status: new
 - [i18n 错误消息](i18n.md) — 本地化错误消息
 - [NumPy ndarray](numpy.md) — 将 numpy 数组序列化为 YAML
 - [Pydantic 集成](pydantic.md) — 将 YAML 解析为 Pydantic 模型并加载 BaseSettings
+- [TOML、JSON 与 INI 格式](formats.md) — 在 TOML、JSON、CSV/TSV 与 INI 间交换数据，保持 YAML 可编辑
+- [命令行工具](cli.md) — 在 shell 中检查和编辑文档
+- [pyq - Rust 原生 CLI](pyq.md) — 无需 Python 运行时的 jq/yq 风格处理

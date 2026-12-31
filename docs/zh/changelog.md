@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **站点导航现已列出格式与 pyq 指南** —— 四个语言站点的导航只读取
+  `scripts/build-docs.py::LOCALE_NAV`，但它在所有语言中都漏掉了 `guides/formats.md` 与
+  `guides/pyq.md`，使 `pyq.md` 在 `docs/` 中没有任何入链；而 `zensical.toml` 中一份早已
+  失效的 `nav` 副本仍列有这两页，掩盖了缺口。现已删除该死副本，各语言 `guides/index.md`
+  补齐格式、CLI 与 pyq 指南链接，并新增 `nav_findings()` 与
+  `tests/test_docs_nav_gate.py`，在构建前拦截漏列页面、悬空条目、重复列出与跨语言漂移。
+
 - **stub 类型检查器的叠加版本现已纳入一致性门禁** —— `mypy==2.4.0` 与 `ty==0.0.85`
   分别硬编码在 `.github/workflows/validate.yml`、`AGENTS.md` 与
   `scripts/check_stub_types.py`，此前没有单一权威来源；`tests/test_stub_types_gate.py`

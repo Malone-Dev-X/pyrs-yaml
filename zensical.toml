@@ -9,55 +9,10 @@ docs_dir = "docs/en"
 site_dir = "site/en"
 edit_uri = "edit/main/docs/"
 extra_css = ["assets/stylesheets/extra.css"]
-nav = [
-    {"Home" = "index.md"},
-    {"Getting Started" = [
-        {"Installation" = "installation.md"},
-        {"Quick Start" = "quick-start.md"},
-        {"Features" = "features.md"},
-    ]},
-    {"User Guide" = [
-        {"Parsing YAML" = "guides/parsing.md"},
-        {"Serialization" = "guides/serialization.md"},
-        {"PyYAML Compatibility" = "guides/pyyaml-compat.md"},
-        {"Round-Trip Preservation" = "guides/round-trip.md"},
-        {"In-Place Editing" = "guides/editing.md"},
-        {"Streaming Parse" = "guides/streaming.md"},
-        {"Custom Schemas" = "guides/custom-schema.md"},
-        {"Plugin Development" = "guides/plugin-development.md"},
-        {"Community Plugins" = "guides/community-plugins.md"},
-        {"Configuration Management with pyrs-yaml" = "guides/tutorial-config-management.md"},
-        {"Markdown Frontmatter" = "guides/frontmatter.md"},
-        {"i18n Error Messages" = "guides/i18n.md"},
-        {"NumPy ndarray" = "guides/numpy.md"},
-        {"Pydantic Integration" = "guides/pydantic.md"},
-        {"TOML, JSON & INI Formats" = "guides/formats.md"},
-        {"Command-Line Interface" = "guides/cli.md"},
-        {"pyq - Rust CLI" = "guides/pyq.md"},
-    ]},
-    {"API Reference" = [
-        {"Module Reference" = "api/reference.md"},
-        {"YamlDocument Class" = "api/yaml-document.md"},
-        {"YAML Class" = "api/yaml-instance.md"},
-        {"Node Class" = "api/node.md"},
-        {"MergedView Class" = "api/merged-view.md"},
-        {"Exceptions" = "api/exceptions.md"},
-    ]},
-    {"Performance" = [
-        {"Benchmarks" = "performance/benchmarks.md"},
-        {"Comparison" = "performance/comparison.md"},
-    ]},
-    {"Contributing" = [
-        {"Development Setup" = "contributing/setup.md"},
-        {"Architecture" = "contributing/architecture.md"},
-        {"Coding Standards" = "contributing/standards.md"},
-        {"Running Tests" = "contributing/tests.md"},
-        {"Changelog Mirrors" = "contributing/changelog-mirrors.md"},
-        {"Site-wide i18n (MkDocs)" = "contributing/site-i18n.md"},
-    ]},
-    {"Changelog" = "changelog.md"},
-    {"License" = "license.md"},
-]
+# Navigation is per-locale and lives in `scripts/build-docs.py::LOCALE_NAV`, which replaces any
+# `nav` declared here for every locale it builds. A copy in this file is never read, so it only
+# drifts: that duplicate listed `guides/formats.md` and `guides/pyq.md` while the built nav
+# omitted them in all four locales. Keep the page list in build-docs.py.
 
 [project.theme]
 name = "material"

@@ -18,6 +18,15 @@ status: new
 
 #### 수정
 
+- **빌드된 사이트 내비게이션이 형식 및 pyq 가이드를 나열하도록 수정** —— 네 로케일
+  사이트가 읽는 내비게이션은 `scripts/build-docs.py::LOCALE_NAV` 하나뿐이지만, 모든
+  로케일에서 `guides/formats.md`와 `guides/pyq.md`가 빠져 있어 `pyq.md`는 `docs/` 어디에도
+  유입 링크가 없었다. `zensical.toml`에 남아 있던 사용되지 않는 `nav` 사본이 두 페이지를
+  나열해 텍스트 검색으로는 누락이 보이지 않았다. 이 죽은 사본을 삭제하고 각 로케일의
+  `guides/index.md`에 형식, CLI, pyq 가이드 링크를 보완했으며, `nav_findings()`와
+  `tests/test_docs_nav_gate.py`가 누락 페이지, 대상 없는 항목, 중복, 로케일 간 불일치를
+  빌드 전에 차단한다.
+
 - **stub 타입 검사기 오버레이 버전 일치 게이트 추가** —— `mypy==2.4.0`과 `ty==0.0.85`이
   단일 기준 없이 `.github/workflows/validate.yml`, `AGENTS.md`,
   `scripts/check_stub_types.py` 세 곳에 하드코딩되어 있었다.

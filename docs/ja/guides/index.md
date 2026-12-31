@@ -24,7 +24,8 @@ status: new
 
 ### 統合
 
-高度な機能 — カスタムスキーマ、プラグイン開発、コミュニティプラグイン、設定管理、Markdown フロントマター、i18n エラーメッセージ、NumPy ndarray サポート。
+高度な機能 — カスタムスキーマ、プラグイン開発、コミュニティプラグイン、設定管理、Markdown
+フロントマター、i18n エラーメッセージ、NumPy と Pydantic の統合、フォーマット変換、コマンドラインツール。
 
 - [カスタムスキーマ](custom-schema.md) — 型解決用のカスタム YAML スキーマを定義
 - [プラグイン開発](plugin-development.md) — カスタムタグハンドラとノードタイプを構築
@@ -34,3 +35,6 @@ status: new
 - [i18n エラーメッセージ](i18n.md) — エラーメッセージのローカライズ
 - [NumPy ndarray](numpy.md) — numpy 配列を YAML にシリアライズ
 - [Pydantic 統合](pydantic.md) — YAML を Pydantic モデルにパースし、BaseSettings を読み込みます
+- [TOML・JSON・INI 形式](formats.md) — YAML を編集可能なまま TOML・JSON・CSV/TSV・INI をやり取り
+- [コマンドラインツール](cli.md) — シェルからドキュメントを検査・編集
+- [pyq - Rust ネイティブ CLI](pyq.md) — Python ランタイム不要の jq/yq スタイル処理
