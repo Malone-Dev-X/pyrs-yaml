@@ -6,22 +6,30 @@ pre-monorepo tree (``src/``, ``benches/``) that no longer exists and told contri
 ``cargo test`` where the project uses nextest; ``contributing/tests.md`` described CI as
 "8 Python versions x 3 OSes - 12 cells" (the zh copy said 4 versions), while
 ``scripts/ci_matrix_plan.py`` derives a planned grid from the ``pyproject.toml`` classifiers
-covering 3.8 through 3.15; and ``contributing/standards.md`` recommended
-``py.allow_threads()``, an API PyO3 0.29 no longer has.
+covering 3.8 through 3.15; ``contributing/standards.md`` recommended
+``py.allow_threads()``, an API PyO3 0.29 no longer has; and ``contributing/site-i18n.md`` stated
+language-tag URLs (``/zh-CN/``, ``/ja-JP/``, ``/ko-KR/``) and ``docs/zh-CN/`` directories the build
+does not produce, a shared navigation where each locale is its own site, a config key
+(``alternate_languages``) ``zensical.toml`` does not carry, and MkDocs as the generator where
+``scripts/build-docs.py`` builds with Zensical.
 
 Each claim is re-derived here from the tree or manifest that would have to change with it.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import pathlib
 import re
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCALES = ("en", "zh", "ja", "ko")
 SETUP = "docs/{}/contributing/setup.md"
 TESTS = "docs/{}/contributing/tests.md"
 STANDARDS = "docs/{}/contributing/standards.md"
+SITE_I18N = "docs/{}/contributing/site-i18n.md"
+I18N_GUIDE = "docs/{}/guides/i18n.md"
 
 TREE_ENTRY = re.compile(r"^(?P<indent>(?:│   |    )*)(?:├── |└── )(?P<name>[^\s#]+)")
 TEXT_FENCE = re.compile(r"```text[^\n]*\n(.*?)```", re.S)
@@ -29,6 +37,9 @@ MSRV_CLAIM = re.compile(r"Rust\*{0,2}\s*[≥>=]+\s*(\d+\.\d+(?:\.\d+)?)")
 PYTHON_CLAIM = re.compile(r"Python\*{0,2}\s*[≥>=]+\s*(3\.\d+)")
 CLASSIFIER = re.compile(r'^\s*"Programming Language :: Python :: (3\.\d+)",\s*$', re.M)
 RUST_VERSION = re.compile(r'^rust-version = "([^"]+)"', re.M)
+DOC_DIR = re.compile(r"docs/([A-Za-z0-9-]+)/")
+STALE_LOCALE_URL = re.compile(r"/(zh-CN|ja-JP|ko-KR)/")
+ALTERNATE_LINK = re.compile(r'link = "(/pyrs-yaml/[^"]+)"')
 
 
 def workspace_msrv(repo_root: pathlib.Path) -> str:
@@ -147,3 +158,61 @@ def test_the_claim_probe_falsifies_a_wrong_msrv_and_python_floor() -> None:
     msrv_claims, python_claims = setup_claims(stale)
     assert msrv_claims != [msrv]
     assert python_claims == [versions[0]]
+
+
+def build_docs_locales() -> list:
+    """The locale codes ``scripts/build-docs.py`` builds, in its declared order."""
+    spec = importlib.util.spec_from_file_location("build_docs_for_gate", REPO_ROOT / "scripts" / "build-docs.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return [entry["code"] for entry in module.LOCALES]
+
+
+def missing_site_dirs(repo_root: pathlib.Path, text: str) -> list:
+    """``docs/<name>/`` references whose directory does not exist under ``docs/``."""
+    return [name for name in DOC_DIR.findall(text) if not (repo_root / "docs" / name).is_dir()]
+
+
+def test_site_i18n_docs_match_the_build_layout() -> None:
+    codes = build_docs_locales()
+    alternates = set(ALTERNATE_LINK.findall((REPO_ROOT / "zensical.toml").read_text(encoding="utf-8")))
+    assert alternates == {f"/pyrs-yaml/{code}/" for code in codes}, (
+        "zensical.toml alternate links disagree with scripts/build-docs.py::LOCALES"
+    )
+    for locale in LOCALES:
+        text = (REPO_ROOT / SITE_I18N.format(locale)).read_text(encoding="utf-8")
+        assert missing_site_dirs(REPO_ROOT, text) == [], (
+            f"{locale}: site-i18n.md names docs/ directories that do not exist"
+        )
+        for code in codes:
+            assert f"docs/{code}/" in text, f"{locale}: site-i18n.md omits docs/{code}/"
+        assert STALE_LOCALE_URL.findall(text) == [], (
+            f"{locale}: site-i18n.md states language-tag URLs the build does not produce"
+        )
+        assert "LOCALE_NAV" in text and "build-docs.py" in text, (
+            f"{locale}: site-i18n.md does not name the nav authority"
+        )
+        assert "[project.extra]" in text and "alternate" in text, (
+            f"{locale}: site-i18n.md does not name the real config"
+        )
+        assert "alternate_languages" not in text, (
+            f"{locale}: site-i18n.md names a config key zensical.toml does not carry"
+        )
+        assert "Zensical" in text and "MkDocs" not in text, f"{locale}: site-i18n.md names the wrong site generator"
+
+
+def test_i18n_guides_route_site_scope_to_the_zencical_page() -> None:
+    for locale in LOCALES:
+        text = (REPO_ROOT / I18N_GUIDE.format(locale)).read_text(encoding="utf-8")
+        assert "site-i18n.md" in text, f"{locale}: guides/i18n.md does not link the site-wide page"
+        assert "MkDocs" not in text, f"{locale}: guides/i18n.md still names MkDocs as the site generator"
+
+
+def test_the_site_i18n_probes_report_the_pre_change_claims(tmp_path) -> None:
+    (tmp_path / "docs" / "zh").mkdir(parents=True)
+    stale = "docs/zh-CN/ (or docs/zh/)\nURL: /zh-CN/\n"
+    assert missing_site_dirs(tmp_path, stale) == ["zh-CN"]
+    assert STALE_LOCALE_URL.findall(stale) == ["zh-CN", "zh-CN"]
+    assert "alternate_languages" in "i18n block and alternate_languages.lang"
