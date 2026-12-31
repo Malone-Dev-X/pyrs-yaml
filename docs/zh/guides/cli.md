@@ -49,6 +49,12 @@ pyrs-yaml --version
 | [`validate`](#cmd-validate) | 按 Schema 校验 YAML |
 | [`to-json`](#cmd-convert) | 将 YAML 转为 JSON |
 | [`from-json`](#cmd-convert) | 将 JSON 转为 YAML |
+| [`to-toml`](#cmd-convert) | 将 YAML 转为 TOML |
+| [`from-toml`](#cmd-convert) | 将 TOML 转为 YAML |
+| [`to-jsonc`](#cmd-convert) | 将 YAML 转为带注释的 JSON |
+| [`from-jsonc`](#cmd-convert) | 将带注释的 JSON 转为 YAML |
+| [`to-json5`](#cmd-convert) | 将 YAML 转为 JSON5 |
+| [`from-json5`](#cmd-convert) | 将 JSON5 转为 YAML |
 | [`compliance`](#cmd-compliance) | 报告 YAML Test Suite 合规率 |
 
 文件参数为 `-` 或省略时从 **stdin** 读取；除非指定 `-o/--output` 或 `-i/--inplace`，结果一律输出到 **stdout**。流式输入通过 [`-A/--all-docs`](#multi-doc) 处理。
@@ -178,7 +184,7 @@ pyrs-yaml validate app.yaml --schema schema.json        # 同一个参数
 
 标量解析用的 Schema 与 `Document.validate()` API 参见[自定义 Schema](custom-schema.md)。
 
-### 转换（`to-json`、`from-json`） { #cmd-convert }
+### 转换（`to-*`、`from-*`） { #cmd-convert }
 
 两个方向的命令都能自然地组合进管道：
 
@@ -193,6 +199,11 @@ $ pyrs-yaml to-json config.yaml
 $ echo '{"name": "x"}' | pyrs-yaml from-json -
 name: x
 ```
+
+其他交换格式也各有一对命令：`to-toml` / `from-toml`、`to-jsonc` / `from-jsonc`（带 `//`
+注释的 JSON）以及 `to-json5` / `from-json5`。它们接受相同的 `file` 参数与 `-o/--output`；
+`to-*` 方向还接受 `--duplicate-keys`，`to-jsonc` / `to-json5` 接受 `--indent`。各格式遵循
+的规则见 [TOML、JSON 与 INI 格式](formats.md)。
 
 ### 多文档流 { #multi-doc }
 

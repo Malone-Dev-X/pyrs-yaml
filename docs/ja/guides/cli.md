@@ -49,6 +49,12 @@ pyrs-yaml --version
 | [`validate`](#cmd-validate) | スキーマに対して YAML を検証 |
 | [`to-json`](#cmd-convert) | YAML を JSON に変換 |
 | [`from-json`](#cmd-convert) | JSON を YAML に変換 |
+| [`to-toml`](#cmd-convert) | YAML を TOML に変換 |
+| [`from-toml`](#cmd-convert) | TOML を YAML に変換 |
+| [`to-jsonc`](#cmd-convert) | YAML をコメント付き JSON に変換 |
+| [`from-jsonc`](#cmd-convert) | コメント付き JSON を YAML に変換 |
+| [`to-json5`](#cmd-convert) | YAML を JSON5 に変換 |
+| [`from-json5`](#cmd-convert) | JSON5 を YAML に変換 |
 | [`compliance`](#cmd-compliance) | YAML Test Suite の適合率をレポート |
 
 ファイル引数が `-` または省略された場合は **stdin** から読み込み、`-o/--output` や `-i/--inplace` がない限り結果は **stdout** に出力されます。ストリーム入力は [`-A/--all-docs`](#multi-doc) で扱います。
@@ -178,7 +184,7 @@ JSON であるスキーマは依然として評価器に依存します。評価
 
 スカラー解決用スキーマと `Document.validate()` API は[カスタムスキーマ](custom-schema.md)を参照してください。
 
-### 変換（`to-json`、`from-json`） { #cmd-convert }
+### 変換（`to-*`、`from-*`） { #cmd-convert }
 
 どちらの方向もパイプラインと自然に組み合わせられます:
 
@@ -193,6 +199,11 @@ $ pyrs-yaml to-json config.yaml
 $ echo '{"name": "x"}' | pyrs-yaml from-json -
 name: x
 ```
+
+ほかの交換形式にも同じ組があります: `to-toml` / `from-toml`、`to-jsonc` / `from-jsonc`（`//`
+コメント付き JSON）、`to-json5` / `from-json5`。いずれも同じ `file` 引数と `-o/--output` を取り、
+`to-*` 方向は `--duplicate-keys` を、`to-jsonc` / `to-json5` は `--indent` を取ります。各形式の
+規則は [TOML・JSON・INI 形式](formats.md) に記載しています。
 
 ### 複数ドキュメントストリーム { #multi-doc }
 

@@ -49,6 +49,12 @@ pyrs-yaml --version
 | [`validate`](#cmd-validate) | 스키마 기준으로 YAML 검증 |
 | [`to-json`](#cmd-convert) | YAML → JSON 변환 |
 | [`from-json`](#cmd-convert) | JSON → YAML 변환 |
+| [`to-toml`](#cmd-convert) | YAML → TOML 변환 |
+| [`from-toml`](#cmd-convert) | TOML → YAML 변환 |
+| [`to-jsonc`](#cmd-convert) | YAML → 주석 있는 JSON 변환 |
+| [`from-jsonc`](#cmd-convert) | 주석 있는 JSON → YAML 변환 |
+| [`to-json5`](#cmd-convert) | YAML → JSON5 변환 |
+| [`from-json5`](#cmd-convert) | JSON5 → YAML 변환 |
 | [`compliance`](#cmd-compliance) | YAML Test Suite 준수율 리포트 |
 
 파일 인수가 `-`이거나 생략되면 **stdin**에서 읽고, `-o/--output` 또는 `-i/--inplace`가 없는 한 결과는 **stdout**에 출력됩니다. 스트림 입력은 [`-A/--all-docs`](#multi-doc)으로 처리합니다.
@@ -178,7 +184,7 @@ JSON인 스키마는 여전히 평가 엔진에 의존합니다 — 평가가 Py
 
 스칼라 해석용 스키마와 `Document.validate()` API는 [사용자 정의 스키마](custom-schema.md)를 참고하세요.
 
-### 변환(`to-json`, `from-json`) { #cmd-convert }
+### 변환(`to-*`, `from-*`) { #cmd-convert }
 
 양방향 명령 모두 파이프라인과 자연스럽게 조합됩니다:
 
@@ -193,6 +199,11 @@ $ pyrs-yaml to-json config.yaml
 $ echo '{"name": "x"}' | pyrs-yaml from-json -
 name: x
 ```
+
+다른 모든 교환 형식에도 같은 짝이 있습니다: `to-toml` / `from-toml`, `to-jsonc` / `from-jsonc`
+(`//` 주석이 있는 JSON), `to-json5` / `from-json5`. 모두 같은 `file` 인수와 `-o/--output`을 받고,
+`to-*` 방향은 `--duplicate-keys`를, `to-jsonc` / `to-json5`는 `--indent`를 받습니다. 각 형식이
+따르는 규칙은 [TOML, JSON, INI 형식](formats.md)에 문서화되어 있습니다.
 
 ### 다중 문서 스트림 { #multi-doc }
 
