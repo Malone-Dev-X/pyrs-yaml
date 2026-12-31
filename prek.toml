@@ -153,7 +153,7 @@ id = "rust-python-decoupling"
 name = "Rust crates stay free of the Python runtime"
 language = "system"
 entry = "python scripts/check_rust_python_decoupling.py"
-files = "(^|/)Cargo\\.toml$|^crates/"
+files = "(^|/)Cargo\\.toml$|^crates/|^scripts/check_rust_python_decoupling\\.py$"
 pass_filenames = false
 priority = "checks"
 
@@ -320,7 +320,7 @@ name = "wheel legs install what the suite imports"
 language = "system"
 entry = "python scripts/check_wheel_requirements.py"
 pass_filenames = false
-files = "^(\\.ci/requirements-test\\.txt|tests/.*\\.py)$"
+files = "^(\\.ci/requirements-test\\.txt|tests/.*\\.py|scripts/check_wheel_requirements\\.py)$"
 priority = "checks"
 
 # The musllinux leg was the one that failed the v0.20.0 tag: `alpine:latest` moved and its
@@ -350,7 +350,7 @@ name = "live docs lock each landed claim to code"
 language = "system"
 entry = "python scripts/check_landed_claims.py"
 pass_filenames = false
-files = "^(docs/dev/.*\\.md|crates/.*\\.rs|python/pyrs_yaml/pyrs_yaml\\.pyi)$"
+files = "^(docs/dev/.*\\.md|crates/.*\\.rs|python/pyrs_yaml/pyrs_yaml\\.pyi|scripts/check_landed_claims\\.py)$"
 priority = "checks"
 
 # Fires on either half of the pair: the page that quotes a floor, and the file those quotes must
@@ -362,7 +362,7 @@ name = "quoted Ir floors equal the committed baseline"
 language = "system"
 entry = "python scripts/check_ir_floor_quotes.py"
 pass_filenames = false
-files = "^(QUALITY_MATRIX\\.md|\\.ci/ir-baseline\\.json)$"
+files = "^(QUALITY_MATRIX\\.md|\\.ci/ir-baseline\\.json|scripts/check_ir_floor_quotes\\.py)$"
 priority = "checks"
 
 # The runtime-evidence gate's own samples are its evidence; a hook that re-measured on a
@@ -440,7 +440,7 @@ name = "quality ledger sections run in letter order"
 language = "system"
 entry = "python scripts/check_ledger_order.py"
 pass_filenames = false
-files = "^docs/dev/quality-ledger\\.md$"
+files = "^docs/dev/quality-ledger\\.md$|^scripts/check_ledger_order\\.py$"
 priority = "checks"
 
 # `rumdl fmt` fixes `MD018` ("no space after a heading's hashes") by reading any line-initial run
