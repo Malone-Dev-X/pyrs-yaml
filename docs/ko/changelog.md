@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **숨김 디렉터리 산출물 업로드를 모든 workflow에서 게이트로 강제** —— Runtime evidence 업로드
+  수정의 후속으로 `.github/workflows/ci.yml`의 증거 업로드를 `if-no-files-found: warn`에서
+  `error`로 변경했다. 보고서나 샘플이 없으면 경고만으로 통과하지 않고 job이 실패한다.
+  `tests/test_runtime_evidence_switch.py`의 가드를 모든 workflow의 `actions/upload-artifact`
+  단계로 확장해 `path`가 숨김 디렉터리를 순회할 때 `include-hidden-files: true`를 요구한다
+  (`.ci/ir-baseline.json`처럼 명시적으로 지정한 숨김 파일 경로는 제외). 향후 workflow에서
+  같은 조용한 누락이 재발할 경로를 막았다.
+
 - **Runtime evidence 산출물이 조용히 누락되지 않도록 수정** —— gate는 보고서와 샘플을 숨김
   디렉터리 `.runtime-evidence-artifacts/`에 기록하지만 `actions/upload-artifact@v7`은 기본값으로
   숨김 파일을 제외한다. CI run 52864353552에서 `Runtime evidence` job은 성공했으나 업로드가

@@ -18,6 +18,15 @@ status: new
 
 #### 修正
 
+- **隠しディレクトリの成果物アップロードを全 workflow でゲート化** —— Runtime evidence の
+  アップロード修正の追跡として、`.github/workflows/ci.yml` の証跡アップロードを
+  `if-no-files-found: warn` から `error` へ変更した。報告書やサンプルが欠けた場合、
+  警告だけで成功する代わりにジョブが失敗する。`tests/test_runtime_evidence_switch.py` の
+  ガードを全 workflow の `actions/upload-artifact` ステップへ拡張し、`path` が隠し
+  ディレクトリを走査する場合に `include-hidden-files: true` を要求する
+  （`.ci/ir-baseline.json` のような明示的な隠しファイル指定は対象外）。今後の workflow で
+  同じ黙失が起きる経路を塞いだ。
+
 - **Runtime evidence の成果物が黙って捨てられなくなった** —— gate は報告書とサンプルを隠し
   ディレクトリ `.runtime-evidence-artifacts/` に書き出すが、`actions/upload-artifact@v7` は
   既定で隠しファイルを除外する。CI run 52864353552 では `Runtime evidence` job が成功した

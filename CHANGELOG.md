@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Hidden-directory artifact uploads are now gated across all workflows** — as a follow-up to
+  the Runtime evidence upload fix, `.github/workflows/ci.yml` now uses
+  `if-no-files-found: error` instead of `warn` for its evidence artifact, so a missing report
+  or samples file fails the job instead of staying green with a warning. A generalized guard in
+  `tests/test_runtime_evidence_switch.py` inspects every workflow's `actions/upload-artifact`
+  steps and requires `include-hidden-files: true` whenever a `path` globs into a dot-directory
+  (explicit hidden file paths such as `.ci/ir-baseline.json` are unaffected), closing the same
+  silent-loss class for future workflows.
+
 - **Runtime evidence artifacts are no longer silently dropped** — the gate writes its report and
   samples under the hidden directory `.runtime-evidence-artifacts/`, but
   `actions/upload-artifact@v7` excludes hidden files by default. On CI run 52864353552 the

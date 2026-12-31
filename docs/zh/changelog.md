@@ -20,6 +20,14 @@ status: new
 
 #### 修复
 
+- **隐藏目录工件上传已纳入全工作流门禁** —— 作为 Runtime evidence 上传修复的收口，
+  `.github/workflows/ci.yml` 的证据上传将 `if-no-files-found` 从 `warn` 改为 `error`，
+  报告或样本缺失时直接判失败，不再带警告通过。
+  `tests/test_runtime_evidence_switch.py` 的守卫泛化到所有 workflow 的
+  `actions/upload-artifact` 步骤：凡 `path` 遍历隐藏目录即要求
+  `include-hidden-files: true`（`.ci/ir-baseline.json` 这类显式隐藏文件路径不受影响），
+  防止同类静默丢失在新工作流复发。
+
 - **Runtime evidence 证据工件不再被静默丢弃** —— 门禁将报告与样本写入隐藏目录
   `.runtime-evidence-artifacts/`，而 `actions/upload-artifact@v7` 默认排除隐藏文件。
   CI run 52864353552 中 `Runtime evidence` 任务通过，但上传步骤报
