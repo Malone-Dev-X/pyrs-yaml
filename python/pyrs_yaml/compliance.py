@@ -226,10 +226,26 @@ def run_test(test: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _default_suite_dir() -> str:
+    """Locate the YAML Test Suite checkout when the caller passes no ``suite_dir``.
+
+    A source checkout keeps this module at ``python/pyrs_yaml/compliance.py``, three levels below
+    the repository root that holds ``Reference/yaml-test-suite``. An installed wheel lives under
+    ``site-packages/pyrs_yaml/``, where no ``Reference/`` exists beside it, so the second
+    candidate resolves the same directory relative to the current working directory - the layout
+    the test suite uses when run from a checkout root.
+    """
+    from_checkout = Path(__file__).resolve().parent.parent.parent / "Reference" / "yaml-test-suite"
+    if from_checkout.exists():
+        return str(from_checkout)
+    from_cwd = Path.cwd() / "Reference" / "yaml-test-suite"
+    return str(from_cwd) if from_cwd.exists() else str(from_checkout)
+
+
 def compute_compliance(suite_dir: str | None = None) -> dict[str, Any]:
     """Run YAML Test Suite and return compliance report."""
     if suite_dir is None:
-        suite_dir = str(Path(__file__).resolve().parent.parent.parent / "Reference" / "yaml-test-suite")
+        suite_dir = _default_suite_dir()
     tests = load_test_cases(suite_dir)
     passed = 0
     failed_tests = []
@@ -257,17 +273,16 @@ def compute_compliance(suite_dir: str | None = None) -> dict[str, Any]:
     }
 
 
-DEFAULT_SUITE_DIR = str(Path(__file__).resolve().parent.parent.parent / "Reference" / "yaml-test-suite")
-
-
 def compliance_report(suite_dir: str | None = None) -> dict[str, Any]:
     """Run the YAML Test Suite and return a compliance report.
 
     The suite data is a dev artifact (``Reference/yaml-test-suite``), not
-    bundled in the wheel; pass ``suite_dir`` when it lives elsewhere.
+    bundled in the wheel; pass ``suite_dir`` when it lives elsewhere. Without
+    an argument the checkout beside the source tree is preferred, then
+    ``Reference/yaml-test-suite`` under the current working directory.
     """
     if suite_dir is None:
-        suite_dir = DEFAULT_SUITE_DIR
+        suite_dir = _default_suite_dir()
     if not Path(suite_dir).exists():
         raise FileNotFoundError(
             f"yaml-test-suite not found at {suite_dir}; clone https://github.com/yaml/yaml-test-suite into Reference/"
