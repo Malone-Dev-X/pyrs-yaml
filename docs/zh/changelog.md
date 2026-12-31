@@ -20,6 +20,13 @@ status: new
 
 #### 修复
 
+- **`compliance_report()` 在 wheel 安装下也能找到语料目录** ——
+  `python/pyrs_yaml/compliance.py` 原先由 `__file__` 推导默认的 `Reference/yaml-test-suite`
+  路径：源码 checkout 下它指向仓库根，但安装 wheel 后指向环境的 `Lib` 目录，导致从仓库根运行
+  wheel 时读成 0/0 或抛出 `FileNotFoundError`。现由 `_default_suite_dir()` 统一解析（优先源码
+  checkout 候选，其次 `Path.cwd()/Reference/yaml-test-suite`），`compute_compliance()` 与
+  `compliance_report()` 共用；`tests/test_yaml_suite.py` 覆盖两种布局。
+
 - **无文件名参数的检查器 hook 现均会因自身脚本改动而触发** —— 五个设置
   `pass_filenames = false` 的 hook（`rust-python-decoupling`、`wheel-requirements`、
   `landed-claims`、`ir-floor-quotes`、`ledger-order`）此前未把自身检查脚本列入 `files:`，

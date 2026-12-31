@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **wheel 설치 환경에서도 `compliance_report()`가 코퍼스를 찾도록 수정** ——
+  `python/pyrs_yaml/compliance.py`는 기본 `Reference/yaml-test-suite` 경로를 `__file__`에서
+  도출했는데, 소스 체크아웃에서는 저장소 루트를 가리키지만 설치된 wheel에서는 환경의 `Lib`
+  디렉터리를 가리켜, wheel을 체크아웃 루트에서 실행하면 0/0건으로 읽거나 `FileNotFoundError`를
+  던졌다. 이제 `_default_suite_dir()`가 한 곳에서 해석하며(소스 체크아웃 후보 우선, 다음으로
+  `Path.cwd()/Reference/yaml-test-suite`), `compute_compliance()`와 `compliance_report()`가
+  이를 공유한다. `tests/test_yaml_suite.py`가 두 레이아웃을 검증한다.
+
 - **파일명을 받지 않는 검사기 훅이 자체 스크립트 변경 시 실행되도록 수정** ——
   `pass_filenames = false`인 훅 5개(`rust-python-decoupling`, `wheel-requirements`,
   `landed-claims`, `ir-floor-quotes`, `ledger-order`)가 자체 검사기 스크립트를 `files:` 패턴에

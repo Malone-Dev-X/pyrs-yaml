@@ -168,6 +168,37 @@ def test_compliance_report_missing_data_raises(tmp_path):
         compliance_report(str(tmp_path / "nonexistent"))
 
 
+def test_default_suite_dir_resolves_for_an_installed_wheel_from_the_checkout_root(monkeypatch, tmp_path):
+    """A wheel lives in site-packages with no Reference/ beside it; the cwd holds the corpus.
+
+    Measured on the Windows wheel legs at Python 3.8 and 3.15: with the package installed from
+    the wheel, ``compute_compliance()`` read 0/0 cases and ``compliance_report()`` raised
+    FileNotFoundError for a path under site-packages, because the default derived the corpus
+    directory from ``__file__`` alone.
+    """
+    from pyrs_yaml import compliance
+
+    installed = tmp_path / "site-packages" / "pyrs_yaml" / "compliance.py"
+    installed.parent.mkdir(parents=True)
+    corpus = tmp_path / "Reference" / "yaml-test-suite"
+    corpus.mkdir(parents=True)
+    monkeypatch.setattr(compliance, "__file__", str(installed))
+    monkeypatch.chdir(tmp_path)
+    assert compliance._default_suite_dir() == str(corpus)
+
+    # A source checkout still prefers its own corpus when invoked from another directory.
+    checkout = tmp_path / "checkout"
+    source = checkout / "python" / "pyrs_yaml" / "compliance.py"
+    source.parent.mkdir(parents=True)
+    source_corpus = checkout / "Reference" / "yaml-test-suite"
+    source_corpus.mkdir(parents=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.setattr(compliance, "__file__", str(source))
+    monkeypatch.chdir(elsewhere)
+    assert compliance._default_suite_dir() == str(source_corpus)
+
+
 # ── pinned per-case strictness gates ─────────────────────────────────────────
 # The suite gates above need the untracked ``Reference/`` corpus and skip without
 # it, and they name their residuals case by case so a slide reddens a run. These

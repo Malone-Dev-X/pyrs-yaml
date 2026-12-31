@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **`compliance_report()` finds the corpus from a wheel install** — `python/pyrs_yaml/compliance.py`
+  derived the default `Reference/yaml-test-suite` path from `__file__`, which points at the
+  repository root in a source checkout but at the environment's `Lib` directory for an installed
+  wheel, so a wheel run from a checkout root read 0/0 cases or raised `FileNotFoundError`. The
+  default now resolves once in `_default_suite_dir()` (source-checkout candidate first, then
+  `Path.cwd()/Reference/yaml-test-suite`), shared by `compute_compliance()` and
+  `compliance_report()`; `tests/test_yaml_suite.py` covers both layouts.
+
 - **Every no-filename checker hook now fires on its own script** — five `pass_filenames = false`
   hooks (`rust-python-decoupling`, `wheel-requirements`, `landed-claims`, `ir-floor-quotes`,
   `ledger-order`) omitted their checker script from their `files:` pattern, so editing the
