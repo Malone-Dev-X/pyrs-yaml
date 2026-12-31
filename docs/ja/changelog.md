@@ -18,6 +18,13 @@ status: new
 
 #### 修正
 
+- **pyq ガイドが Rust CLI の全動詞に呼び出し例を示すようになった** ——
+  `docs/<locale>/guides/pyq.md` は登録済み 24 コマンドのうち 20 コマンドにしか `pyq <verb>`
+  の例がなく、`append`、`insert`、`move`、`rename` は対応範囲表にしか現れなかった。4 ロケール
+  すべての編集セクションに例と引数順を追記し、`tests/test_cli_parity_gate.py` の新しいテストが
+  各 `Command` 変体に全ロケールで `pyq <verb>` 例があること、未登録の動詞を例にしないことを
+  要求する。`cli-parity` フックも 4 つのガイドページで発火する。
+
 - **CLI ガイドが登録済みの変換コマンドをすべて列挙するようになった** ——
   `docs/<locale>/guides/cli.md` のコマンド一覧と変換セクションは `to-json`/`from-json` しか
   載せていなかったが、Python CLI は `to-toml`、`from-toml`、`to-jsonc`、`from-jsonc`、

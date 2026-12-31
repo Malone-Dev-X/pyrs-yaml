@@ -17273,3 +17273,17 @@ Command Overview to match in both directions in every locale (plus a falsificati
 and an invented row). The `cli-parity` prek hook now also fires on the four `cli.md` pages so a
 verb-surface or guide edit runs the gate together. No gate threshold changed; the docs build
 `--strict` stayed clean.
+
+### (qj) Give the four pyq guides an invocation example for every Rust verb (2026-12-31)
+
+`pyq` registers 24 verbs (13 shared with the Python CLI plus 11 Rust-only), and the four
+`docs/<locale>/guides/pyq.md` pages carried a `pyq <verb>` example for 20 of them: `append`,
+`insert`, `move` and `rename` appeared only in the Scope capabilities row, with no command line
+or argument order (`append` takes path then value, `insert` also takes an index, `rename` takes
+the old path and new key text, `move` takes from and to). Decision: add the four examples and
+their argument summary to the Edit section of all four locales, and extend
+`tests/test_cli_parity_gate.py` with a bidirectional check that each `Command` variant appears
+as a `pyq <verb>` example in every locale's guide while no example names an unregistered verb,
+plus a falsification for a missing and an invented example. The `cli-parity` hook now also
+fires on the four `pyq.md` pages. No gate threshold changed; `build-docs.py --strict` stayed
+clean and the built pages carry all four examples.
