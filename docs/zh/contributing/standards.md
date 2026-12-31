@@ -70,8 +70,12 @@ fn parse(...) -> YamlDocument { ... }
 
 #### GIL 管理
 
-- 在耗时计算期间使用 `py.detach()` 或 `py.allow_threads()` 释放 GIL
-- 在文件 I/O 或解析期间绝不持有 GIL
+- PyO3 0.29 已没有 `allow_threads`：纯 Rust 的重计算（解析、编辑、AST 序列化）用
+  `py.detach(|| { ... })` 释放 GIL；`Python::attach` 会重新获取 GIL
+- 先测量再决定是否 `detach`：若主要开销是遍历 Python 对象（例如 `pyobject_to_node` 的行走），
+  整个操作本质上是 Python 绑定的，不 detach 的内联路径既更快，也让其他线程拿到更多时间，
+  而不是只为少数阶段释放 GIL
+- 文件 I/O 期间绝不持有 GIL
 
 ```rust title="GIL 释放"
 // 正确
@@ -86,7 +90,8 @@ let ast = parser::parse_with_options(&yaml_str, resolve_merges)?;
 
 #### Clippy
 
-运行 `cargo clippy -- -D warnings` — 将所有警告视为错误。
+运行 `cargo clippy --all --all-targets -- -D warnings` — 将所有警告视为错误。Ir harness 需要单独
+的范围：`cargo clippy -p pyrs-yaml-core -p pyrs-yaml --bench ir_gate --features ir-gate -- -D warnings`。
 
 ## Python
 
@@ -126,7 +131,8 @@ def parse(yaml: str, resolve_merges: bool = True, schema: str = "core") -> YamlD
 
 - 提交消息使用命令式："Add feature X"（不是 "Added feature X"）
 - 每次提交一个逻辑变更
-- 提交前运行 `cargo test` 和 `uv run --frozen pytest tests/`
+- 提交前运行 `prek run --all-files` — 它会执行 CI 所跑的 hook；快速循环用
+  `cargo nextest run --all` 与 `uv run --frozen pytest tests/`
 
 ## 文档
 

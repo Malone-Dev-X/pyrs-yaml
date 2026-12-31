@@ -13,10 +13,13 @@ Set up your environment to contribute to pyrs-yaml.
 ### Prerequisites
 
 - **Python** ≥ 3.8 (CPython)
-- **Rust** ≥ 1.70 (via [rustup](https://rustup.rs/))
+- **Rust** ≥ 1.96 (via [rustup](https://rustup.rs/)) — the workspace MSRV that every crate
+  declares as `rust-version`
 - **Git**
 - **uv** (recommended) or **pip**
-- **NumPy** — required for running the NumPy serialization test suite (`pytest tests/test_numpy.py`)
+- **cargo-nextest** — the Rust test runner the project uses (`cargo install cargo-nextest`)
+- **prek** — the Git hook runner (`prek install --prepare-hooks`)
+- **NumPy** — required for running the NumPy serialization test suite (`uv run pytest tests/test_numpy.py`)
 
 ### Clone and Install
 
@@ -24,8 +27,9 @@ Set up your environment to contribute to pyrs-yaml.
 git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 
-# Using uv (recommended)
+# Using uv (recommended): install the Python environment and build the extension
 uv sync
+uv run maturin develop --release
 
 # Or using pip (without uv)
 pip install maturin
@@ -35,58 +39,52 @@ maturin develop --release
 ### Verify Installation
 
 ```bash title="Verify installation"
-# Run Rust tests
-cargo test
+# Install the Git hooks once (prek, not pre-commit)
+prek install --prepare-hooks
+
+# Run Rust tests with nextest
+cargo nextest run --all
 
 # Run Python tests (with uv lockfile for reproducible deps)
-uv run --frozen pytest tests/
+uv run --frozen pytest tests/ -q
 
 # Run benchmarks
-cargo bench
+cargo bench -p pyrs-yaml-core
 ```
 
 ### Project Structure
 
 ```text title="Project layout"
 pyrs-yaml/
-├── src/
-│   ├── lib.rs              # PyO3 module entry
-│   ├── ast.rs              # Custom AST (CustomNode)
-│   ├── serializer.rs       # YAML serialization
-│   ├── i18n.rs             # i18n configuration
-│   ├── i18n/               # Internationalization bundles
-│   ├── parser/
-│   │   ├── mod.rs          # Core parsing logic (AstReceiver)
-│   │   ├── stream.rs       # Streaming event parser
-│   │   └── yaml/           # YAML-specific parsing
-│   │       ├── comment.rs  # Comment extraction
-│   │       ├── merge.rs    # Merge key (<<) resolution
-│   │       ├── scalar.rs   # Escape sequences & chomping
-│   │       ├── schema.rs   # YAML schema resolution
-│   │       └── types.rs    # YAML 1.2 type resolution
-│   ├── py/                 # PyO3 Python bindings
-│   │   ├── mod.rs          # Module definition & exports
-│   │   ├── convert.rs      # Rust → Python type conversion
-│   │   ├── ndarray.rs      # NumPy ndarray conversion
-│   │   ├── python_types.rs # Python → CustomNode conversion
-│   │   └── stream_events.rs# Stream event types
-│   └── integration/        # Integration test helpers
-├── python/pyrs_yaml/
-│   ├── __init__.py         # Python package init
-│   ├── py.typed            # PEP 561 marker
-│   └── async_dump.py       # Async dump utilities
-├── tests/                  # Python test suite (~395 tests)
-├── benches/                # Rust benchmarks
-├── docs/                   # Documentation (mkdocs)
-├── ruff.toml               # Ruff linter config
-├── pytest.ini              # Pytest config
-└── Cargo.toml              # Rust dependencies
+├── crates/                  # Rust workspace: twelve crates in four layers
+│   ├── pyrs-ast/            # Shared node model (CustomNode) and errors (L0)
+│   ├── pyrs-schema/         # Scalar resolution rules, engine-free (L0)
+│   ├── pyrs-direct-gate/    # YAML direct-load eligibility filters (L0)
+│   ├── pyrs-event/          # Event vocabulary (L1)
+│   ├── pyrs-yaml-core/      # YAML hub: parser, serializer, editing (L2)
+│   ├── pyrs-json/           # JSON, JSONC and JSON5 engine (L2)
+│   ├── pyrs-toml/           # TOML engine (L2)
+│   ├── pyrs-csv/            # CSV and TSV engine (L2)
+│   ├── pyrs-ini/            # INI reader and writer (L2)
+│   ├── pyrs-xml/            # Bidirectional XML engine (L2)
+│   ├── pyrs-yaml/           # PyO3 binding: the pyrs_yaml module (L3)
+│   └── pyrs-yaml-cli/       # The pyq Rust CLI (L3)
+├── python/
+│   └── pyrs_yaml/           # Python package, CLI, plugins and generated stubs
+├── tests/                   # Python test suite
+├── docs/                    # Documentation source (en, zh, ja, ko)
+├── scripts/                 # Checkers, gates and release scripts
+├── fuzz/                    # Fuzz targets and seed corpus
+├── prek.toml                # Hook configuration (prek)
+├── ruff.toml                # Ruff linter config
+├── pytest.ini               # Pytest config
+└── pyproject.toml           # Python packaging and dependency groups
 ```
 
 ### Build Commands
 
 ```bash title="Build commands"
-# Build Python extension (with uv lockfile)
+# Build and install the Python extension (with uv lockfile)
 uv run --frozen maturin develop --release
 
 # Build wheel
@@ -99,8 +97,8 @@ cargo build
 ### Development Workflow
 
 1. **Write tests first** (TDD)
-2. **Implement changes** in `src/`
-3. **Run `cargo test`** to verify Rust tests
+2. **Implement changes** in `crates/` (Rust engine or binding) or `python/` (Python layer)
+3. **Run `cargo nextest run --all`** to verify Rust tests
 4. **Run `uv run --frozen pytest tests/`** to verify Python tests
-5. **Run `cargo clippy -- -D warnings`** to check code quality
-6. **Run `cargo fmt`** to format code
+5. **Run `cargo clippy --all --all-targets -- -D warnings` and `cargo fmt --check`** to check quality
+6. **Run `prek run --all-files`** to execute every hook CI runs before opening a pull request

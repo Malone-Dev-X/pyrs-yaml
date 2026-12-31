@@ -62,8 +62,9 @@ uv run pytest tests/ --codspeed
 # 构建并安装（使用 monorepo manifest-path）
 uv run maturin develop --release
 
-# 生成 stubs 用于 .pyi 文件
-uv run maturin build --release --generate-stubs
+# 重新生成类型桩，并让漂移检查器的规则与之对齐
+uv run maturin generate-stubs --out target/stubs
+python scripts/check_stub_drift.py --fix
 ```
 
 ## 测试文件
@@ -85,9 +86,16 @@ uv run maturin build --release --generate-stubs
 
 GitHub Actions 在每次推送和 PR 上运行：
 
-- **Rust**: `cargo nextest run --all`、`cargo clippy --all -- -D warnings`、`cargo fmt --check`
-- **Python**: 在 4 个 Python 版本 × 3 个操作系统上运行 `uv run pytest tests/`
-- **Maturin**: 为每个 Python 版本构建 wheel（通过 `crates/pyrs-yaml/Cargo.toml`）
+- **Rust**: `cargo fmt --check`、`cargo clippy --all --all-targets -- -D warnings`、Ir harness
+  的 clippy 范围、`cargo nextest run --all`、MSRV 构建、property 层、`no_std` / `mmap` /
+  `parallel` 特性检查以及内存边界门禁。
+- **Python**: `uv run pytest tests/` 在 8 个 Python 版本 × 3 个操作系统上运行 —— 12 条 PR 套件腿，
+  由 `scripts/ci_matrix_plan.py` 从 `pyproject.toml` 的 classifiers 推导（3.8 到 3.15）：每个受支持
+  版本跑 Ubuntu，3.8 与 3.15 另跑 Windows 和 macOS，覆盖率载体（3.12）与合规载体（3.14）跑
+  Ubuntu，其余组合降级为 wheel 冒烟测试；自由线程 3.14t 与 3.15t 在 Ubuntu 上跑套件，每周定时
+  任务跑完整网格。
+- **Maturin**: 每个操作系统构建一个 `cp38-abi3` wheel，覆盖 3.8 到 3.15 的全部 GIL 解释器，
+  另有 `cp314t` 与 `cp315-abi3.abi3t` 自由线程 wheel。
 
 ## 添加新测试
 
