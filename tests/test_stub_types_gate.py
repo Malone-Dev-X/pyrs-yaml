@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import re
 import subprocess
 import sys
 import types
@@ -299,3 +300,22 @@ def test_the_unreadable_stub_exits_two_rather_than_blaming_the_checker(gate, tmp
         gate.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=0, stdout="", stderr="")
     )
     assert gate.main(["check_stub_types", "--stub", str(stub)]) == 2, "an unparsable stub must not read as a pass"
+
+
+def test_checker_overlay_pins_agree_across_ci_guide_and_script():
+    """The pinned checker overlays are declared in three surfaces, with no authority between them.
+
+    `validate.yml` installs them as `uv --with` overlays, `AGENTS.md` tells contributors how to run the
+    same check locally, and `scripts/check_stub_types.py` documents the invocation. A pin moved on only one
+    surface leaves the other two claiming a version nobody measured, so all three must name one pin each.
+    """
+    surfaces = {
+        "validate.yml": REPO_ROOT / ".github" / "workflows" / "validate.yml",
+        "AGENTS.md": REPO_ROOT / "AGENTS.md",
+        "check_stub_types.py": SCRIPT,
+    }
+    for checker in ("mypy", "ty"):
+        pattern = re.compile(rf"\b{checker}==([0-9][A-Za-z0-9.+-]*)\b")
+        pins = {name: set(pattern.findall(path.read_text(encoding="utf-8"))) for name, path in surfaces.items()}
+        assert all(len(found) == 1 for found in pins.values()), (checker, pins)
+        assert len({next(iter(found)) for found in pins.values()}) == 1, (checker, pins)

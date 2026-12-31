@@ -32,16 +32,20 @@ would let a whole keyword family disappear behind a green ratio.
 
 Why each exclusion exists:
 
-* ``refRemote.json`` — the schema language's ``$ref`` is resolved locally; remote HTTP
-  retrieval is not part of the shipped contract and ``Document.validate`` exposes no
-  resolver. One representative valid case is probed, because one attempt at the absent
-  resolver is what keeps this exclusion live; probing all sixteen waits out the same
-  four-second connection timeout sixteen times. The 15 cases that expect an invalid
-  instance are not credited at all: with no resolver the reference raises, and matching
-  "invalid" that way is a vacuous pass, not evidence.
-* ``dynamicRef.json`` (5) and ``vocabulary.json`` (1) — the reference implementation
-  does not implement those two 2020-12 features, measured by failing them identically
-  without this package.
+* ``refRemote.json`` and five ``dynamicRef.json`` groups (13 cases) — the schema
+  language's ``$ref`` is resolved locally; remote HTTP retrieval from
+  ``localhost:1234`` is not part of the shipped contract and ``Document.validate``
+  exposes no resolver. Measured 2026-12-31: all 13 ``dynamicRef.json`` cases raise
+  ``_WrappedReferencingError: Unresolvable: tree.json`` (or its sibling remote target)
+  after a four-second timeout each, 53.22 s in total. Eight of them expect an invalid
+  instance, so matching ``valid=False`` on a retrieval failure was a vacuous pass; the
+  other five were misattributed to an unimplemented ``$dynamicRef`` feature. One
+  representative valid case is probed per file, because one attempt at the absent
+  resolver is what keeps the boundary live; probing all cases waits out the same
+  timeout for every one. Every other case in those groups is not credited at all, and
+  an ``Unresolvable`` error from any case outside the boundary now fails the run.
+* ``vocabulary.json`` (1) — the reference implementation does not implement that
+  2020-12 feature, measured by failing it identically without this package.
 * ``pattern.json`` / ``patternProperties.json`` (2 + 2) — ECMAScript ``\\p{…}`` Unicode
   property escapes are not supported by Python's ``re``, which the engine uses for
   ``pattern``.
@@ -78,31 +82,6 @@ REMOTE_VALID_CASES = 16
 #: Engine boundaries. Each id is ``(file, group description, test description)``.
 EXCLUDED_CASES = frozenset(
     {
-        (
-            "dynamicRef.json",
-            "strict-tree schema, guards against misspelled properties",
-            "instance with correct field",
-        ),
-        (
-            "dynamicRef.json",
-            "tests for implementation dynamic anchor and reference link",
-            "correct extended schema",
-        ),
-        (
-            "dynamicRef.json",
-            "$ref and $dynamicAnchor are independent of order - $defs first",
-            "correct extended schema",
-        ),
-        (
-            "dynamicRef.json",
-            "$ref and $dynamicAnchor are independent of order - $ref first",
-            "correct extended schema",
-        ),
-        (
-            "dynamicRef.json",
-            "$ref to $dynamicRef finds detached $dynamicAnchor",
-            "number is valid",
-        ),
         (
             "pattern.json",
             "pattern with Unicode property escape requires unicode mode",
@@ -145,10 +124,33 @@ LEGACY_EXCLUDED_CASES = frozenset(
     }
 )
 
-#: One representative valid case from the remote file, solved by ``$ref`` alone. The
-#: boundary is that no resolver is exposed at all, so a single attempt is the evidence;
-#: each attempt waits out a connection timeout to ``localhost:1234``.
-REMOTE_PROBE = ("remote ref", "remote ref valid")
+#: One representative valid case from each file whose schema requires remote retrieval.
+#: The boundary is that no resolver is exposed at all, so a single attempt per file is
+#: the evidence; each attempt waits out a connection timeout to ``localhost:1234``.
+REMOTE_PROBES = frozenset(
+    {
+        ("refRemote.json", "remote ref", "remote ref valid"),
+        (
+            "dynamicRef.json",
+            "strict-tree schema, guards against misspelled properties",
+            "instance with correct field",
+        ),
+    }
+)
+
+#: ``dynamicRef.json`` groups whose schemas fetch a sibling document over HTTP
+#: (``tree.json``, ``extendible-dynamic-ref.json``, ``detached-dynamicref.json``).
+#: The 31 cases in the other 16 groups resolve locally and are credited in full.
+DYNAMIC_REMOTE_GROUPS = frozenset(
+    {
+        "strict-tree schema, guards against misspelled properties",
+        "tests for implementation dynamic anchor and reference link",
+        "$ref and $dynamicAnchor are independent of order - $defs first",
+        "$ref and $dynamicAnchor are independent of order - $ref first",
+        "$ref to $dynamicRef finds detached $dynamicAnchor",
+    }
+)
+DYNAMIC_REMOTE_CASES = 13
 
 
 def _reference_version() -> tuple[int, ...]:
@@ -162,6 +164,15 @@ def _excluded_cases() -> frozenset[tuple[str, str, str]]:
     if _reference_version() < (4, 25, 1):
         return EXCLUDED_CASES | LEGACY_EXCLUDED_CASES
     return EXCLUDED_CASES
+
+
+def _validation_error(document, schema) -> str | None:
+    """Return the validator's error text, or ``None`` when the instance is valid."""
+    try:
+        document.validate(schema)
+    except pyrs_yaml.YamlValidateError as exc:
+        return str(exc)
+    return None
 
 
 pytestmark = pytest.mark.skipif(
@@ -184,14 +195,6 @@ def _groups(path: Path):
 
 def _case_id(path: Path, group: dict, case: dict) -> tuple[str, str, str]:
     return (path.name, group["description"], case["description"])
-
-
-def _passes(document, schema) -> bool:
-    try:
-        document.validate(schema)
-    except pyrs_yaml.YamlValidateError:
-        return False
-    return True
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -226,40 +229,75 @@ def test_every_named_exclusion_is_a_case_in_the_corpus() -> None:
     assert not (excluded - seen), sorted(excluded - seen)
 
 
+def test_remote_boundary_constants_match_the_corpus() -> None:
+    """Remote-probe groups and probes must name real cases, with no double bookkeeping."""
+    groups = _groups(Path(SUITE_DIR) / "dynamicRef.json")
+    remote_cases = [
+        case for group in groups if group["description"] in DYNAMIC_REMOTE_GROUPS for case in group["tests"]
+    ]
+    assert len(remote_cases) == DYNAMIC_REMOTE_CASES, (
+        f"{len(remote_cases)} remote cases, recorded {DYNAMIC_REMOTE_CASES}"
+    )
+    assert sum(case["valid"] for case in remote_cases) == 5
+    assert sum(not case["valid"] for case in remote_cases) == 8
+    seen = {_case_id(path, group, case) for path in _files() for group in _groups(path) for case in group["tests"]}
+    for probe in REMOTE_PROBES:
+        assert probe in seen, f"{probe} is not a case in the corpus"
+    assert not any(case_id[0] == "dynamicRef.json" for case_id in _excluded_cases()), (
+        "dynamicRef.json remote cases belong to the remote boundary, not EXCLUDED_CASES"
+    )
+
+
+def _assert_remote_probe_fails(groups: list[dict], probe: tuple[str, str, str]) -> None:
+    """One retrieval failure keeps the whole remote boundary honest without N timeouts."""
+    matches = [
+        (group, case)
+        for group in groups
+        for case in group["tests"]
+        if (group["description"], case["description"]) == probe[1:]
+    ]
+    assert len(matches) == 1, f"{probe} resolves to {len(matches)} cases"
+    group, case = matches[0]
+    assert case["valid"], f"{probe} is not a case the corpus expects to be valid"
+    error = _validation_error(pyrs_yaml.parse(json.dumps(case["data"])), group["schema"])
+    assert error and "Unresolvable" in error, (
+        f"remote retrieval is now resolving for {probe}, so the boundary is stale: "
+        "re-run the measurement and credit these cases"
+    )
+
+
 @pytest.mark.parametrize("path", _files(), ids=lambda path: path.name)
 def test_corpus_file(path: Path) -> None:
+    groups = _groups(path)
     problems = []
     stale = []
     if path.name == REMOTE_FILE:
-        cases = [case for group in _groups(path) for case in group["tests"]]
+        cases = [case for group in groups for case in group["tests"]]
         assert len(cases) == REMOTE_CASES, f"{path.name} has {len(cases)} cases, recorded {REMOTE_CASES}"
         valid = [case for case in cases if case["valid"]]
         assert len(valid) == REMOTE_VALID_CASES, (
             f"{path.name} has {len(valid)} valid cases, recorded {REMOTE_VALID_CASES}"
         )
-        probe = [
-            (group, case)
-            for group in _groups(path)
-            for case in group["tests"]
-            if (group["description"], case["description"]) == REMOTE_PROBE
-        ]
-        assert probe, f"{REMOTE_PROBE} is not a case in {path.name}"
-        group, case = probe[0]
-        assert case["valid"], f"{REMOTE_PROBE} is not a case the corpus expects to be valid"
-        document = pyrs_yaml.parse(json.dumps(case["data"]))
-        assert not _passes(document, group["schema"]), (
-            "remote retrieval is now resolving, so this whole-file exclusion is stale: "
-            f"re-run the measurement and credit {path.name} instead of excluding it"
-        )
+        _assert_remote_probe_fails(groups, next(p for p in REMOTE_PROBES if p[0] == path.name))
         return
 
     excluded = _excluded_cases()
-    for group in _groups(path):
+    probe = next((p for p in REMOTE_PROBES if p[0] == path.name), None)
+    if probe:
+        _assert_remote_probe_fails(groups, probe)
+    for group in groups:
         schema = group["schema"]
+        remote_group = path.name == "dynamicRef.json" and group["description"] in DYNAMIC_REMOTE_GROUPS
         for case in group["tests"]:
             case_id = _case_id(path, group, case)
+            if remote_group:
+                continue
             document = pyrs_yaml.parse(json.dumps(case["data"]))
-            got = _passes(document, schema)
+            error = _validation_error(document, schema)
+            if error and "Unresolvable" in error:
+                problems.append(f"{case_id}: unexpected remote retrieval failure: {error}")
+                continue
+            got = error is None
             if case_id in excluded:
                 if got == case["valid"]:
                     stale.append(case_id)

@@ -19,6 +19,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Stub checker overlay pins are now checked for agreement** — `mypy==2.4.0` and `ty==0.0.85`
+  appear in `.github/workflows/validate.yml`, `AGENTS.md` and `scripts/check_stub_types.py`
+  with no single source of truth; a guard in `tests/test_stub_types_gate.py` now requires one
+  identical pin per checker across all three surfaces.
+
+- **JSON Schema corpus no longer credits vacuous remote-ref cases** — 13 cases in five
+  `dynamicRef.json` groups fetch sibling schemas over HTTP from `localhost:1234`, which
+  `Document.validate` has no resolver for; each waited out a four-second timeout (53.22 s)
+  and failed with `Unresolvable`. Eight expected-invalid cases passed vacuously on that
+  error, and five expected-valid cases were misattributed to an unimplemented `$dynamicRef`
+  feature. They are now an explicit retrieval boundary with one live probe per file, while
+  an `Unresolvable` error outside that boundary fails the run. The 31 locally resolvable
+  `dynamicRef.json` cases are still checked in full; the corpus suite went from 58.19 s to
+  9.37 s.
+
 - **Hidden-directory artifact uploads are now gated across all workflows** — as a follow-up to
   the Runtime evidence upload fix, `.github/workflows/ci.yml` now uses
   `if-no-files-found: error` instead of `warn` for its evidence artifact, so a missing report

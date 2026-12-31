@@ -20,6 +20,19 @@ status: new
 
 #### 修复
 
+- **stub 类型检查器的叠加版本现已纳入一致性门禁** —— `mypy==2.4.0` 与 `ty==0.0.85`
+  分别硬编码在 `.github/workflows/validate.yml`、`AGENTS.md` 与
+  `scripts/check_stub_types.py`，此前没有单一权威来源；`tests/test_stub_types_gate.py`
+  的守卫现在要求三处对每个检查器只声明同一个版本。
+
+- **JSON Schema 语料不再把空过的远程引用用例计为通过** —— `dynamicRef.json` 中 5 个组共
+  13 个用例会通过 HTTP 从 `localhost:1234` 拉取兄弟 schema，而 `Document.validate` 不提供
+  远程 resolver；每例都要等满四秒超时（合计 53.22 s）后抛出 `Unresolvable`。其中 8 个
+  「期望 invalid」的用例仅凭该错误空过，另 5 个「期望 valid」的用例被误归因于未实现
+  `$dynamicRef` 特性。现在它们被显式划入远程检索边界，每个文件保留一个代表探针，而
+  边界外出现 `Unresolvable` 将直接判失败；31 个可本地解析的用例仍全量校验。语料套件
+  耗时从 58.19 s 降至 9.37 s。
+
 - **隐藏目录工件上传已纳入全工作流门禁** —— 作为 Runtime evidence 上传修复的收口，
   `.github/workflows/ci.yml` 的证据上传将 `if-no-files-found` 从 `warn` 改为 `error`，
   报告或样本缺失时直接判失败，不再带警告通过。
