@@ -249,6 +249,16 @@ def test_the_instruction_count_gate_is_a_leg_and_exists_once():
     assert "ir" not in job_names(codspeed), "the count gate is duplicated outside the fan-in"
 
 
+def test_codspeed_skips_prose_only_pull_requests():
+    """A docs-only PR changes no benchmarked code, and CodSpeed is not a required check."""
+    text = (REPO_ROOT / ".github" / "workflows" / "codspeed.yml").read_text(encoding="utf-8")
+    block = re.search(r"^  pull_request:\n((?:    .*\n)+)", text, re.M)
+    assert block, "codspeed.yml's pull_request trigger changed shape"
+    assert "paths-ignore:" in block.group(1), block.group(1)
+    for pattern in ('"docs/**"', '"**/*.md"'):
+        assert pattern in block.group(1), block.group(1)
+
+
 def test_the_hook_set_is_a_leg_and_exists_once():
     """Measured on PR #632: the hook-set check reported failure while the verdict reported success.
 

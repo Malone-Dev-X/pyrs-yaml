@@ -17287,3 +17287,29 @@ as a `pyq <verb>` example in every locale's guide while no example names an unre
 plus a falsification for a missing and an invented example. The `cli-parity` hook now also
 fires on the four `pyq.md` pages. No gate threshold changed; `build-docs.py --strict` stayed
 clean and the built pages carry all four examples.
+
+### (qk) Skip CodSpeed on prose-only pull requests (2026-12-31)
+
+`ci.yml` already classifies a pull request as `code=false` when the diff touches only `*.md`
+and `docs/**`, and every heavy leg's `if:` requires `code == 'true'`, but
+`.github/workflows/codspeed.yml` had an unconditional `pull_request:` trigger and no path
+filter, so a docs-only pull request still paid for the Rust and Python benchmark legs while the
+rest of the matrix skipped. Measured: the only required status check on `main` is
+`Test matrix (all legs)` (`gh api repos/.../branches/main/protection`), so CodSpeed reports no
+merge signal. Decision: add `paths-ignore: ["docs/**", "**/*.md"]` to the `pull_request` trigger
+only - `push` to `main` and `workflow_dispatch` stay unconditional so a doc-only tree still
+records a measurement after merge and an explicit dispatch still runs benchmarks.
+`tests/test_matrix_verdict_gate.py` asserts the filter and both patterns; no gate threshold or
+check name changed.
+
+### (ql) Make every no-filename checker hook fire on its own script (2026-12-31)
+
+`prek` runs a hook only when its `files:` regex matches a changed path. Five hooks whose entry is
+`python scripts/check_*.py` and which set `pass_filenames = false` -
+`rust-python-decoupling`, `wheel-requirements`, `landed-claims`, `ir-floor-quotes` and
+`ledger-order` - omitted that script from their own `files:` pattern, so editing the checker's
+logic could be committed locally without the hook ever running (CI's `prek run --all-files` still
+caught it, but the local feedback was absent). The five patterns now include their script, and
+`tests/test_hook_self_trigger.py` derives the set from `prek.toml` and requires every such hook
+to match `scripts/<its entry script>`, with a synthetic falsification. Hooks with no `files:` key
+run on every file and are exempt. No gate threshold changed.

@@ -19,6 +19,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Every no-filename checker hook now fires on its own script** — five `pass_filenames = false`
+  hooks (`rust-python-decoupling`, `wheel-requirements`, `landed-claims`, `ir-floor-quotes`,
+  `ledger-order`) omitted their checker script from their `files:` pattern, so editing the
+  checker's logic could be committed without the hook running locally. All five now include it,
+  and `tests/test_hook_self_trigger.py` derives the rule from `prek.toml`.
+
+- **CodSpeed no longer runs on prose-only pull requests** — `codspeed.yml`'s
+  `pull_request` trigger had no path filter, so a docs/markdown-only PR still ran both
+  benchmark legs even though every heavy `ci.yml` leg skips such changesets and CodSpeed is
+  not a required check. The pull request trigger now ignores `docs/**` and `**/*.md`;
+  `push` to `main` and `workflow_dispatch` stay unconditional. A guard in
+  `tests/test_matrix_verdict_gate.py` pins the filter.
+
 - **pyq guide now shows every Rust CLI verb with an example** — `docs/<locale>/guides/pyq.md`
   had a `pyq <verb>` invocation for 20 of the 24 registered commands; `append`, `insert`,
   `move` and `rename` appeared only in the Scope table. All four locales now show them with

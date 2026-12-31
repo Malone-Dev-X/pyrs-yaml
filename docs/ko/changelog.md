@@ -18,6 +18,19 @@ status: new
 
 #### 수정
 
+- **파일명을 받지 않는 검사기 훅이 자체 스크립트 변경 시 실행되도록 수정** ——
+  `pass_filenames = false`인 훅 5개(`rust-python-decoupling`, `wheel-requirements`,
+  `landed-claims`, `ir-floor-quotes`, `ledger-order`)가 자체 검사기 스크립트를 `files:` 패턴에
+  넣지 않아, 검사 로직을 바꿔도 로컬 커밋에서 훅이 실행되지 않았다. 다섯 패턴 모두에 스크립트를
+  추가했고, `tests/test_hook_self_trigger.py`가 `prek.toml`에서 규칙을 도출해 검증한다.
+
+- **문서만 수정한 pull request에서 CodSpeed 실행 중단** —— `codspeed.yml`의 `pull_request`
+  트리거에는 경로 필터가 없어, 문서나 Markdown만 바꾼 PR에서도 Rust와 Python 벤치마크 두
+  job이 실행되었다(`ci.yml`의 무거운 job들은 이런 변경을 이미 건너뛰며 CodSpeed는 필수 검사가
+  아니다). 이제 PR 트리거는 `docs/**`와 `**/*.md`를 무시하고, `main` 푸시와
+  `workflow_dispatch`는 조건 없이 유지된다. `tests/test_matrix_verdict_gate.py`의 가드가
+  이 설정을 고정한다.
+
 - **pyq 가이드가 Rust CLI의 모든 동사에 호출 예제를 제공하도록 수정** ——
   `docs/<locale>/guides/pyq.md`는 등록된 24개 명령 중 20개에만 `pyq <verb>` 예제가 있었고
   `append`, `insert`, `move`, `rename`은 지원 범위 표에만 등장했다. 네 로케일 모두 편집
