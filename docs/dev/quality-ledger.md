@@ -17313,3 +17313,24 @@ caught it, but the local feedback was absent). The five patterns now include the
 `tests/test_hook_self_trigger.py` derives the set from `prek.toml` and requires every such hook
 to match `scripts/<its entry script>`, with a synthetic falsification. Hooks with no `files:` key
 run on every file and are exempt. No gate threshold changed.
+
+### (qm) Resolve the compliance corpus from the working directory for wheel installs (2026-12-31)
+
+Running the Windows suite legs the way the wheel legs do (`uv run --no-project --python 3.8` and
+`3.15 --with <cp38-abi3 wheel> --with-requirements .ci/requirements-test.txt pytest tests/`)
+produced the same two failures on both interpreters: `test_compliance_report` reported 0.00%
+(0/0 passed), and `test_compliance_report_version_is_dynamic` raised FileNotFoundError naming a
+`Reference/yaml-test-suite` path under the environment's `Lib` directory. Root cause:
+`compliance.py` derived the default corpus from `Path(__file__).resolve().parent.parent.parent`,
+which is the repository root in a source checkout (`python/pyrs_yaml/`) but the environment's
+`Lib` directory for an installed wheel, so a wheel never looked in the checkout root the tests run
+from. CI's PR legs use an editable source install and Publish's wheel legs skip the corpus tests
+because no `Reference/` clone is present there, so no channel exercised the installed-wheel path
+with the corpus on disk - the gap the local matrix run surfaced. Decision: resolve the default
+once in `_default_suite_dir()` - source-checkout candidate first, then
+`Path.cwd()/Reference/yaml-test-suite` - and use it from both `compute_compliance()` and
+`compliance_report()` (the duplicated `DEFAULT_SUITE_DIR` constant is gone).
+`tests/test_yaml_suite.py` adds a unit test for both layouts. Measured after: the Python 3.8 and
+3.15 wheel suites pass with 0 failures, wheel smoke passes on every interpreter from 3.8 through
+3.15, and the rest of the local matrix (Rust tests, MSRV, no_std, mmap, parallel, docs gates) is
+green.

@@ -18,6 +18,15 @@ status: new
 
 #### 修正
 
+- **wheel インストールでも `compliance_report()` がコーパスを見つけるようになった** ——
+  `python/pyrs_yaml/compliance.py` は既定の `Reference/yaml-test-suite` パスを `__file__` から
+  導出していたが、これはソースチェックアウトではリポジトリルートを指す一方、インストール済み
+  wheel では環境の `Lib` ディレクトリを指すため、wheel をチェックアウトルートから実行すると
+  0/0 件になるか `FileNotFoundError` を投げていた。既定値は `_default_suite_dir()` で一元的に
+  解決し（ソースチェックアウトの候補を優先、次に `Path.cwd()/Reference/yaml-test-suite`）、
+  `compute_compliance()` と `compliance_report()` が共有する。`tests/test_yaml_suite.py` が
+  両レイアウトを検証する。
+
 - **ファイル名を渡さないチェッカー hook が自身のスクリプト変更で発火するようになった** ——
   `pass_filenames = false` を設定した 5 つの hook（`rust-python-decoupling`、
   `wheel-requirements`、`landed-claims`、`ir-floor-quotes`、`ledger-order`）は自身のチェッカー
