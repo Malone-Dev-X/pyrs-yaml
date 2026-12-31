@@ -70,8 +70,12 @@ fn parse(...) -> YamlDocument { ... }
 
 #### GIL 管理
 
-- 負荷の高い計算中は `py.detach()` または `py.allow_threads()` を使用して GIL を解放
-- ファイル I/O やパース中に GIL を保持しない
+- PyO3 0.29 に `allow_threads` はありません：純粋な Rust の重い計算（パース、編集、AST シリア
+  ライズ）では `py.detach(|| { ... })` で GIL を解放し、`Python::attach` は GIL を再取得します
+- 計測してから `detach` を決めます：主なコストが Python オブジェクトの走査（例：
+  `pyobject_to_node` の走査）なら操作全体が Python 依存であり、`detach` しないインライン経路の
+  ほうが高速で、少数のフェーズだけ GIL を解放するより他のスレッドに時間を多く与えます
+- ファイル I/O 中に GIL を保持しない
 
 ```rust title="GIL 解放"
 // OK
@@ -86,7 +90,9 @@ let ast = parser::parse_with_options(&yaml_str, resolve_merges)?;
 
 #### Clippy
 
-`cargo clippy -- -D warnings` を実行 — すべての警告をエラーとして扱う。
+`cargo clippy --all --all-targets -- -D warnings` を実行 — すべての警告をエラーとして扱います。
+Ir harness には専用のスコープが必要です：
+`cargo clippy -p pyrs-yaml-core -p pyrs-yaml --bench ir_gate --features ir-gate -- -D warnings`。
 
 ## Python
 
@@ -125,7 +131,8 @@ def parse(yaml: str, resolve_merges: bool = True) -> YamlDocument:
 
 - コミットメッセージは命令形で："Add feature X"（"Added feature X" ではない）
 - 1 コミットに 1 つの論理的な変更
-- コミット前に `cargo test` と `uv run --frozen pytest tests/` を実行
+- コミット前に `prek run --all-files` を実行 — CI と同じ hook が走ります。素早い確認には
+  `cargo nextest run --all` と `uv run --frozen pytest tests/` を使います
 
 ## ドキュメント
 

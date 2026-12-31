@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **기여자 문서가 실제 MSRV, 구조, CI 매트릭스, PyO3 API를 반영하도록 수정** —— 4개 언어의
+  `docs/<locale>/contributing/{setup,tests,standards}.md`가 모노레포 이전 `src/` 트리, 매니페스트의
+  `1.96`과 다른 `Rust >= 1.70`, "8개 버전 × 3개 OS = 12개 셀" CI 그리드, PyO3 0.29에 더 이상 없는
+  `py.allow_threads()`를 그대로 설명하고 있었습니다. 이제 12개 crate 워크스페이스, nextest와 prek
+  명령, 매트릭스 플래너가 도출하는 3.8~3.15 그리드, `py.detach`를 보여주며,
+  `tests/test_contributing_docs_gate.py`가 매니페스트·classifiers·트리에서 이를 다시 도출하며,
+  너비 게이트도 그동안 빠져 있던 zh 페이지를 포함합니다.
+
 - **wheel 설치 환경에서도 `compliance_report()`가 코퍼스를 찾도록 수정** ——
   `python/pyrs_yaml/compliance.py`는 기본 `Reference/yaml-test-suite` 경로를 `__file__`에서
   도출했는데, 소스 체크아웃에서는 저장소 루트를 가리키지만 설치된 wheel에서는 환경의 `Lib`

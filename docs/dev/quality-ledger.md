@@ -17334,3 +17334,24 @@ once in `_default_suite_dir()` - source-checkout candidate first, then
 3.15 wheel suites pass with 0 failures, wheel smoke passes on every interpreter from 3.8 through
 3.15, and the rest of the local matrix (Rust tests, MSRV, no_std, mmap, parallel, docs gates) is
 green.
+
+### (qn) Refresh the contributing docs to the real floors, layout and CI matrix (2026-12-31)
+
+All four `docs/<locale>/contributing/setup.md` pages were still written for the pre-monorepo
+layout: they declared `Rust >= 1.70` while every crate manifest's `rust-version` is `1.96`, drew a
+tree of `src/` and `benches/` paths that no longer exist at the repository root, told contributors
+to run `cargo test` where the project uses `cargo nextest`, and listed neither `prek` nor
+`cargo-nextest`. `contributing/tests.md` described CI as "8 Python versions x 3 OSes - 12 cells"
+(the zh copy said 4 versions) and suggested `maturin build --generate-stubs` instead of the
+`maturin generate-stubs` plus `check_stub_drift.py --fix` flow; `contributing/standards.md`
+recommended `py.allow_threads()`, which PyO3 0.29 no longer has, and the bare
+`cargo clippy -- -D warnings` scope. All four locales now state the manifest MSRV and Python
+floor, show the twelve-crate tree, the nextest and prek commands, the matrix planned by
+`scripts/ci_matrix_plan.py` (3.8 through 3.15) and `py.detach`.
+`tests/test_contributing_docs_gate.py` re-derives each claim from `crates/*/Cargo.toml`,
+`pyproject.toml`'s classifiers and the tree; run against the pre-change pages it reports the
+1.70 claim, the missing `src/` entries, the absent planner and 3.15 mentions, and
+`py.allow_threads`. The width gate in `tests/test_ci_matrix_plan.py` listed en/ja/ko but not zh
+in `TIER_PAGES`, which is why the zh copy's "4 Python versions" stayed green; zh is now listed
+and a test requires every `docs/*/contributing/tests.md` to be in the tuple. No gate threshold
+changed.

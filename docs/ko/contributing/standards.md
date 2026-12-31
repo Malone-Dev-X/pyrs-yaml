@@ -70,8 +70,12 @@ fn parse(...) -> YamlDocument { ... }
 
 #### GIL 관리
 
-- 부하가 높은 계산 중 `py.detach()` 또는 `py.allow_threads()`를 사용하여 GIL 해제
-- 파일 I/O 또는 파싱 중 GIL을 절대 보유하지 마세요
+- PyO3 0.29에는 `allow_threads`가 없습니다: 순수 Rust의 무거운 계산(파싱, 편집, AST 직렬화)은
+  `py.detach(|| { ... })`로 GIL을 해제하고, `Python::attach`는 GIL을 다시 획득합니다
+- 먼저 측정한 뒤 `detach`를 결정하세요: 주요 비용이 Python 객체 순회(예: `pyobject_to_node`
+  순회)라면 작업 전체가 Python 바운드이므로, `detach` 없는 인라인 경로가 더 빠르고 일부 단계만
+  GIL을 해제하는 것보다 다른 스레드에 더 많은 시간을 줍니다
+- 파일 I/O 중에는 GIL을 절대 보유하지 마세요
 
 ```rust title="GIL 해제"
 // 올바름
@@ -86,7 +90,9 @@ let ast = parser::parse_with_options(&yaml_str, resolve_merges)?;
 
 #### Clippy
 
-`cargo clippy -- -D warnings` 실행 — 모든 경고를 오류로 취급.
+`cargo clippy --all --all-targets -- -D warnings` 실행 — 모든 경고를 오류로 취급합니다. Ir
+harness에는 별도 범위가 필요합니다:
+`cargo clippy -p pyrs-yaml-core -p pyrs-yaml --bench ir_gate --features ir-gate -- -D warnings`.
 
 ## Python
 
@@ -126,7 +132,8 @@ def parse(yaml: str, resolve_merges: bool = True, schema: str = "core") -> YamlD
 
 - 커밋 메시지는 명령형으로: "Add feature X" (X가 아님 "Added feature X")
 - 커밋당 하나의 논리적 변경
-- 커밋 전에 `cargo test`와 `uv run --frozen pytest tests/` 실행
+- 커밋 전에 `prek run --all-files` 실행 — CI가 실행하는 hook을 그대로 돌립니다. 빠른 반복에는
+  `cargo nextest run --all`과 `uv run --frozen pytest tests/`를 사용하세요
 
 ## 문서
 

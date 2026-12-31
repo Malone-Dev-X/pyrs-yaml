@@ -63,8 +63,9 @@ uv run pytest tests/ --codspeed
 # Build and install (uses monorepo manifest-path)
 uv run maturin develop --release
 
-# Generate stubs for .pyi files
-uv run maturin build --release --generate-stubs
+# Regenerate the type stubs and reconcile the drift checker's rules
+uv run maturin generate-stubs --out target/stubs
+python scripts/check_stub_drift.py --fix
 ```
 
 #### Test Files
@@ -86,9 +87,17 @@ uv run maturin build --release --generate-stubs
 
 GitHub Actions runs on every push and PR:
 
-- **Rust**: `cargo nextest run --all`, `cargo clippy --all -- -D warnings`, `cargo fmt --check`
-- **Python**: `uv run pytest tests/` on 8 Python versions × 3 OSes — 12 (OS, version) cells
-- **Maturin**: Build wheel for each Python version (via `crates/pyrs-yaml/Cargo.toml`)
+- **Rust**: `cargo fmt --check`, `cargo clippy --all --all-targets -- -D warnings`, the Ir-harness
+  clippy scope, `cargo nextest run --all`, the MSRV build, the property tier, the
+  `no_std` / `mmap` / `parallel` feature checks and the memory-boundary gate.
+- **Python**: `uv run pytest tests/` on 8 Python versions × 3 OSes — 12 suite legs on pull
+  requests, planned by `scripts/ci_matrix_plan.py` from `pyproject.toml`'s classifiers (3.8
+  through 3.15): every supported version on Ubuntu, 3.8 and 3.15 also on Windows and macOS, the
+  coverage carrier (3.12) and compliance carrier (3.14) on Ubuntu, and the remaining pairs as
+  wheel smoke tests; free-threaded 3.14t and 3.15t run the suite on Ubuntu and the weekly
+  schedule runs the full grid.
+- **Maturin**: one `cp38-abi3` wheel per OS covers every GIL interpreter from 3.8 to 3.15,
+  alongside `cp314t` and `cp315-abi3.abi3t` free-threaded wheels.
 
 ### Adding New Tests
 

@@ -71,8 +71,12 @@ fn parse(...) -> YamlDocument { ... }
 
 #### GIL Management
 
-- Release GIL during heavy computation using `py.detach()` or `py.allow_threads()`
-- Never hold GIL during file I/O or parsing
+- PyO3 0.29 has no `allow_threads`: release the GIL for expensive pure-Rust computation (parse,
+  edit, AST serialization) with `py.detach(|| { ... })`; `Python::attach` re-acquires it
+- Measure before detaching: when the dominant cost is walking Python objects (for example a
+  `pyobject_to_node` walk), the whole operation is Python-bound, and an inline path without
+  `detach` is faster and gives other threads more time than releasing the GIL for a minority phase
+- Never hold the GIL during file I/O
 
 ```rust title="GIL release"
 // Good
@@ -87,7 +91,9 @@ let ast = parser::parse_with_options(&yaml_str, resolve_merges)?;
 
 #### Clippy
 
-Run `cargo clippy -- -D warnings` — treat all warnings as errors.
+Run `cargo clippy --all --all-targets -- -D warnings` — treat all warnings as errors. The Ir
+harnesses need their own scope:
+`cargo clippy -p pyrs-yaml-core -p pyrs-yaml --bench ir_gate --features ir-gate -- -D warnings`.
 
 ### Python
 
@@ -127,7 +133,8 @@ def parse(yaml: str, resolve_merges: bool = True, schema: str = "core") -> YamlD
 
 - Commit messages in imperative mood: "Add feature X", not "Added feature X"
 - One logical change per commit
-- Run `cargo test` and `uv run --frozen pytest tests/` before committing
+- Run `prek run --all-files` before committing — it runs the same hooks CI runs; for a quick loop
+  use `cargo nextest run --all` and `uv run --frozen pytest tests/`
 
 ### Documentation
 

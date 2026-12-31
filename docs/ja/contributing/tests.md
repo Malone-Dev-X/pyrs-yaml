@@ -62,8 +62,9 @@ uv run pytest tests/ --codspeed
 # ビルドしてインストール（モノレポの manifest-path を使用）
 uv run maturin develop --release
 
-# .pyi ファイルのスタブを生成
-uv run maturin build --release --generate-stubs
+# 型スタブを再生成し、ドリフトチェッカーの規則を揃える
+uv run maturin generate-stubs --out target/stubs
+python scripts/check_stub_drift.py --fix
 ```
 
 ### テストファイル
@@ -85,9 +86,16 @@ uv run maturin build --release --generate-stubs
 
 GitHub Actions はすべてのプッシュと PR で実行：
 
-- **Rust**: `cargo nextest run --all`、`cargo clippy --all -- -D warnings`、`cargo fmt --check`
-- **Python**: 8 の Python バージョン × 3 の OS（計 12 セル）で `uv run pytest tests/`
-- **Maturin**: 各 Python バージョン用に wheel をビルド（`crates/pyrs-yaml/Cargo.toml` 経由）
+- **Rust**: `cargo fmt --check`、`cargo clippy --all --all-targets -- -D warnings`、Ir harness の
+  clippy スコープ、`cargo nextest run --all`、MSRV ビルド、property 層、`no_std` / `mmap` /
+  `parallel` の特徴チェック、メモリ境界ゲート。
+- **Python**: `uv run pytest tests/` を 8 の Python バージョン × 3 の OS、PR のスイートレッグ 12 本で実行
+  —— グリッドは `scripts/ci_matrix_plan.py` が `pyproject.toml` の classifiers から導出します
+  （3.8 から 3.15）：全対応バージョンを Ubuntu で、3.8 と 3.15 は Windows と macOS でも、
+  カバレッジ担当（3.12）とコンプライアンス担当（3.14）は Ubuntu で実行、残りの組は wheel スモーク、
+  フリースレッド 3.14t と 3.15t は Ubuntu でスイート、週次スケジュールはフルグリッドを実行します。
+- **Maturin**: OS ごとに 1 つの `cp38-abi3` wheel が 3.8 から 3.15 の全 GIL インタプリタを
+  カバーし、`cp314t` と `cp315-abi3.abi3t` のフリースレッド wheel もビルドします。
 
 ## 新しいテストの追加
 

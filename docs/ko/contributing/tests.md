@@ -77,17 +77,26 @@ uv run pytest tests/ --codspeed
 # 빌드 및 설치 (모노레포 manifest-path 사용)
 uv run maturin develop --release
 
-# .pyi 파일용 스텁 생성
-uv run maturin build --release --generate-stubs
+# 타입 스텁을 다시 생성하고 드리프트 검사기의 규칙을 맞춥니다
+uv run maturin generate-stubs --out target/stubs
+python scripts/check_stub_drift.py --fix
 ```
 
 ## CI 테스트
 
 GitHub Actions가 모든 푸시와 PR에서 실행:
 
-- **Rust**: `cargo nextest run --all`, `cargo clippy --all -- -D warnings`, `cargo fmt --check`
-- **Python**: 8개 Python 버전 × 3개 OS, 총 12개 셀에서 `uv run pytest tests/`
-- **Maturin**: 각 Python 버전용 wheel 빌드 (`crates/pyrs-yaml/Cargo.toml` 경로 사용)
+- **Rust**: `cargo fmt --check`, `cargo clippy --all --all-targets -- -D warnings`, Ir harness
+  clippy 범위, `cargo nextest run --all`, MSRV 빌드, property 계층, `no_std` / `mmap` /
+  `parallel` 기능 검사, 메모리 경계 게이트.
+- **Python**: 8개 Python 버전 × 3개 OS, PR 스위트 레그 12개에서 `uv run pytest tests/` 실행 ——
+  그리드는 `scripts/ci_matrix_plan.py`가 `pyproject.toml`의 classifiers에서 도출합니다(3.8부터
+  3.15까지): 모든 지원 버전을 Ubuntu에서, 3.8과 3.15는 Windows와 macOS에서도, 커버리지
+  담당(3.12)과 컴플라이언스 담당(3.14)은 Ubuntu에서, 나머지 조합은 wheel 스모크로 실행합니다.
+  자유 스레드 3.14t와 3.15t는 Ubuntu에서 전체 스위트를 실행하며, 주간 스케줄은 전체 그리드를
+  실행합니다.
+- **Maturin**: OS마다 `cp38-abi3` wheel 하나가 3.8부터 3.15까지 모든 GIL 인터프리터를
+  커버하며, `cp314t`와 `cp315-abi3.abi3t` 자유 스레드 wheel도 함께 빌드합니다.
 
 ## 새 테스트 추가
 
