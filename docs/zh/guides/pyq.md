@@ -72,7 +72,15 @@ pyq set -i '.db.pool.size' 50 services.yaml       # 原地回写文件
 pyq set --create-missing '.a.b.c' 1 empty.yaml    # 自动创建中间层
 pyq delete '.legacy_field' -i config.yaml
 pyq sort-keys '$' -i config.yaml                  # 排序一层映射键
+pyq append '.servers' '"web-5"' inventory.yaml    # 向 PATH 处的序列追加
+pyq insert '.servers' 0 '"web-0"' inventory.yaml  # 插入到索引 0 之前（负数从末尾计）
+pyq rename '.old_name' 'new_name' config.yaml     # 重命名映射键，值与注释保持不变
+pyq move '.staging' '.environments.dev' deploy.yaml # 将子树移动到已存在的目标路径
 ```
+
+`append` 与 `insert` 依次接受 `path` 和值（`insert` 还需索引）；`rename` 接受旧路径与新键文本；
+`move` 接受 `from` 与 `to`，且目标必须已存在。与其他编辑命令一样，它们都接受 `-i/--inplace`
+与 `-A/--all-docs`。
 
 所有编辑都经由共享的 splice 引擎：只要文档布局符合条件，未触碰的行
 （注释、空行、特殊空格）逐字节保持不变。

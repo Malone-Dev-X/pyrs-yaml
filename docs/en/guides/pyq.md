@@ -73,7 +73,15 @@ pyq set -i '.db.pool.size' 50 services.yaml       # rewrite the file
 pyq set --create-missing '.a.b.c' 1 empty.yaml    # grow mappings
 pyq delete '.legacy_field' -i config.yaml
 pyq sort-keys '$' -i config.yaml                  # sort one mapping level
+pyq append '.servers' '"web-5"' inventory.yaml    # append to the sequence at PATH
+pyq insert '.servers' 0 '"web-0"' inventory.yaml  # insert before index 0 (negative counts from the end)
+pyq rename '.old_name' 'new_name' config.yaml     # rename a mapping key, value and comments stay
+pyq move '.staging' '.environments.dev' deploy.yaml # move a subtree to an existing destination
 ```
+
+`append` and `insert` take `path` then the value (and the index for `insert`); `rename` takes the
+old path and the new key text; `move` takes `from` and `to`, and the destination must already
+exist. Like the other edit verbs they accept `-i/--inplace` and `-A/--all-docs`.
 
 All edits run through the shared splice engine: untouched lines - comments,
 blank lines, odd spacing - keep their exact bytes whenever the document's
