@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A prose-only pull request runs no benchmarked code. CodSpeed is not a required status
+    # check (branch protection requires only `Test matrix (all legs)`), so skipping it here
+    # costs no merge signal while saving both benchmark legs; the push to `main` still runs
+    # them after merge, so a doc-only tree keeps its measurement history.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 concurrency:
