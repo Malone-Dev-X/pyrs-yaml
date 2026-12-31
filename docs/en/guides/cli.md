@@ -48,6 +48,12 @@ pyrs-yaml --version
 | [`validate`](#cmd-validate) | Validate YAML against a schema |
 | [`to-json`](#cmd-convert) | Convert YAML to JSON |
 | [`from-json`](#cmd-convert) | Convert JSON to YAML |
+| [`to-toml`](#cmd-convert) | Convert YAML to TOML |
+| [`from-toml`](#cmd-convert) | Convert TOML to YAML |
+| [`to-jsonc`](#cmd-convert) | Convert YAML to JSON with comments |
+| [`from-jsonc`](#cmd-convert) | Convert JSON with comments to YAML |
+| [`to-json5`](#cmd-convert) | Convert YAML to JSON5 |
+| [`from-json5`](#cmd-convert) | Convert JSON5 to YAML |
 | [`compliance`](#cmd-compliance) | Report YAML Test Suite compliance |
 
 Every command reads from **stdin** when the file argument is `-` or omitted, and writes to **stdout** unless `-o/--output` or `-i/--inplace` says otherwise. Stream-shaped input is handled with [`-A/--all-docs`](#multi-doc).
@@ -177,7 +183,7 @@ Passing one that is JSON still depends on an evaluator, because evaluation is de
 
 See [Custom Schemas](custom-schema.md) for scalar-resolution schemas and the `Document.validate()` API.
 
-### Conversion (`to-json`, `from-json`) { #cmd-convert }
+### Conversion (`to-*`, `from-*`) { #cmd-convert }
 
 Both directions compose naturally in pipelines:
 
@@ -192,6 +198,12 @@ $ pyrs-yaml to-json config.yaml
 $ echo '{"name": "x"}' | pyrs-yaml from-json -
 name: x
 ```
+
+The same pair exists for every other exchange format: `to-toml` / `from-toml`,
+`to-jsonc` / `from-jsonc` (JSON with `//` comments) and `to-json5` / `from-json5`. They take
+the same `file` argument and `-o/--output`; the `to-*` direction also takes `--duplicate-keys`,
+and `to-jsonc` / `to-json5` take `--indent`. The rules each format follows are documented in
+[TOML, JSON & INI Formats](formats.md).
 
 ### Multi-document streams { #multi-doc }
 

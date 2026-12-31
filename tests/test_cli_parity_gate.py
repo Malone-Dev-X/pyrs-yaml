@@ -303,6 +303,10 @@ def test_the_hook_is_wired():
         "pyproject.toml",
         "scripts/check_cli_parity.py",
         "prek.toml",
+        "docs/en/guides/cli.md",
+        "docs/zh/guides/cli.md",
+        "docs/ja/guides/cli.md",
+        "docs/ko/guides/cli.md",
     ]
     for rel in governed:
         assert pattern.match(rel), f"the hook does not fire on {rel}"
@@ -315,3 +319,31 @@ def test_the_hook_is_wired():
     ]
     for rel in others:
         assert not pattern.match(rel), f"the hook fires on {rel}"
+
+
+# ── the command guide must list every registered verb ──────────────────────────────
+
+
+GUIDE_ROW = re.compile(r"^\|\s*\[`([a-z][a-z0-9-]*)`\]\(#cmd-[a-z-]+\)\s*\|", re.M)
+
+
+def guide_gaps(text, registered):
+    """Verbs registered in `app.py` but missing from the Command Overview, and invented ones."""
+    listed = set(GUIDE_ROW.findall(text))
+    return sorted(registered - listed), sorted(listed - registered)
+
+
+def test_every_registered_python_verb_is_listed_in_all_four_cli_guides():
+    """The overview table is the command surface a reader sees; six converters were absent."""
+    registered = MODULE.python_verbs_from_source(
+        (REPO_ROOT / "python" / "pyrs_yaml" / "cli" / "app.py").read_text(encoding="utf-8")
+    )
+    for locale in ("en", "zh", "ja", "ko"):
+        text = (REPO_ROOT / "docs" / locale / "guides" / "cli.md").read_text(encoding="utf-8")
+        assert guide_gaps(text, registered) == ([], []), (locale, guide_gaps(text, registered))
+
+
+def test_the_guide_probe_reports_both_a_missing_and_an_invented_verb():
+    registered = {"fmt", "to-toml"}
+    text = "| [`fmt`](#cmd-fmt) | x |\n| [`to-json`](#cmd-convert) | y |\n"
+    assert guide_gaps(text, registered) == (["to-toml"], ["to-json"])

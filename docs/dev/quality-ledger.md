@@ -17258,3 +17258,18 @@ after: `nav_findings(REPO_ROOT) == []`, `scripts/build-docs.py` built all four l
 `--strict` and exited 0, and each built `index.html` links `guides/formats/` and `guides/pyq/`.
 The `tomli_w` and `tomllib` imports moved into `build_locale` so loading the module needs only
 the standard library.
+
+### (qi) Document every registered CLI verb in the four command guides (2026-12-31)
+
+`docs/{en,zh,ja,ko}/guides/cli.md` listed 12 commands in its Command Overview table while
+`python/pyrs_yaml/cli/app.py` registers 18: `to-toml`, `from-toml`, `to-jsonc`, `from-jsonc`,
+`to-json5` and `from-json5` were absent from the table and from the Conversion section, which
+only showed `to-json`/`from-json` even though the CLI supports them (the `--duplicate-keys`
+paragraph named `to-toml`/`to-jsonc`/`to-json5`, but no page explained the commands). Decision:
+add the six rows to all four locale tables, widen each Conversion heading to `to-*`/`from-*` and
+describe the other formats and their shared options, and add two tests to
+`tests/test_cli_parity_gate.py` that derive the registered verbs from `app.py` and require the
+Command Overview to match in both directions in every locale (plus a falsification for a missing
+and an invented row). The `cli-parity` prek hook now also fires on the four `cli.md` pages so a
+verb-surface or guide edit runs the gate together. No gate threshold changed; the docs build
+`--strict` stayed clean.

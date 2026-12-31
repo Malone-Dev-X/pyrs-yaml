@@ -20,6 +20,12 @@ status: new
 
 #### 修复
 
+- **CLI 指南现已列出所有已注册的格式转换命令** —— `docs/<locale>/guides/cli.md` 的命令总览与
+  转换章节此前只列出 `to-json`/`from-json`，而 Python CLI 实际还注册了 `to-toml`、
+  `from-toml`、`to-jsonc`、`from-jsonc`、`to-json5` 与 `from-json5`。四个语言现均补齐这六条
+  命令及其共享选项说明；`tests/test_cli_parity_gate.py` 新增测试从 `app.py` 推导已注册动词，
+  要求命令总览表双向一致；`cli-parity` 钩子也会在四个指南页改动时触发。
+
 - **站点导航现已列出格式与 pyq 指南** —— 四个语言站点的导航只读取
   `scripts/build-docs.py::LOCALE_NAV`，但它在所有语言中都漏掉了 `guides/formats.md` 与
   `guides/pyq.md`，使 `pyq.md` 在 `docs/` 中没有任何入链；而 `zensical.toml` 中一份早已

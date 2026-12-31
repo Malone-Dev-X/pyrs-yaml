@@ -192,7 +192,7 @@ name = "shared CLI verbs stay aligned across pyrs-yaml and pyq"
 language = "system"
 entry = "python scripts/check_cli_parity.py"
 pass_filenames = false
-files = "^(python/pyrs_yaml/cli/app\\.py|crates/pyrs-yaml-cli/src/lib\\.rs|crates/pyrs-yaml-cli/src/compat\\.rs|pyproject\\.toml|scripts/check_cli_parity\\.py|prek\\.toml)$"
+files = "^(python/pyrs_yaml/cli/app\\.py|crates/pyrs-yaml-cli/src/lib\\.rs|crates/pyrs-yaml-cli/src/compat\\.rs|pyproject\\.toml|scripts/check_cli_parity\\.py|prek\\.toml|docs/(en|zh|ja|ko)/guides/cli\\.md)$"
 priority = "checks"
 
 [[repos.hooks]]
