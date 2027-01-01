@@ -18,6 +18,14 @@ status: new
 
 #### 修正
 
+- **AGENTS.md のドキュメントツールに関する記述が実際のツリーと一致するようになった** ——
+  `scripts/build-docs.py` が zensical の終了コード「だけ」を報告し「関数 3 つ、自前の計数なし」と書
+  いていましたが、実際はトップレベル関数が 5 つあり、ビルド前に `nav_findings` ゲートを実行します。
+  署名ブロックも 344 個と記していましたが、`check_doc_signatures.py` は同じ 28 ページで 364 個を読
+  み、`python -m pyrs_yaml.compliance` を現存するレガシー入口と書いていましたが d4d64bc39 がその
+  `__main__` ブロックを削除済みです。`tests/test_agents_claims_gate.py` が各記述をツリーから再導出し
+  ます。
+
 - **サイト全体 i18n のドキュメントが実際のビルド結果を記載するようになった** —— 4 言語の
   `docs/<locale>/contributing/site-i18n.md` は、ビルドされない `/zh-CN/` URL と `docs/zh-CN/`
   ディレクトリ、共有ナビゲーション（実際は `scripts/build-docs.py` が各ロケールを独立した

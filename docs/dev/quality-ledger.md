@@ -17373,3 +17373,23 @@ The pages now state the built `/pyrs-yaml/<code>/` URLs, the per-locale build an
 `docs/<missing>/` references, language-tag URLs, `alternate_languages`, `MkDocs` and a missing
 `LOCALE_NAV` mention; run against the pre-change pages they report `docs/zh-CN/`, the three
 stale URLs, `alternate_languages` and the absent `LOCALE_NAV`. No gate threshold changed.
+
+### (qp) Correct AGENTS.md's docs-tooling claims to the tree they describe (2027-01-01)
+
+Three statements in `AGENTS.md` were false against the tree. (1) The docs bullet said
+`scripts/build-docs.py` "reports zensical's exit code and nothing else (three functions, no
+counting of its own)"; the script defines five top-level functions and `main` refuses the build
+when `nav_findings` reports a page the per-locale nav drops, a missing nav target or a duplicate
+listing - a check added with (qh). (2) It cited "344 blocks across 28 pages measured today";
+`scripts/check_doc_signatures.py` reads 364 typed blocks across the same 28 API pages. (3) The
+CLI-surface bullet said `python -m pyrs_yaml.compliance` "still exists as a legacy entry point";
+d4d64bc39 removed that `__main__` block when the `compliance` subcommand replaced it ("replacing
+the undocumented `python -m pyrs_yaml.compliance` entry point (removed...)"), and `compliance.py`
+has no `__main__` today. AGENTS.md now describes `nav_findings`, quotes the 364/28 count with
+its date, and states the module entry point is gone. New
+`tests/test_agents_claims_gate.py` compares the stated count with `typed_blocks()` over the API
+page glob, parses any function-count claim against `^def ` in build-docs.py, requires the nav
+gate to be named whenever `nav_findings` exists, and ties the compliance entry-point sentence to
+the presence of an `if __name__ == "__main__":` block; run against the previous AGENTS.md it
+reports 344 vs 364, three functions vs five and an existing entry point with no `__main__`. No
+gate threshold changed.

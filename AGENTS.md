@@ -65,13 +65,15 @@
 - `docs/<locale>/api/*.md` are generated: each page carries `:::` directives and mkdocstrings renders the
   extension's signatures and docstrings into it. That gap closed with #321, so the obligation is now the
   inverse of what this bullet used to describe: a `:::` block added to an `en` page needs its zh/ja/ko twins,
-  and "the build was green" is not evidence the content arrived. The build is not the measurement:
-  `scripts/build-docs.py` reports zensical's exit code and nothing else (three functions, no counting of
-  its own), so what answers the question is `tests/test_api_doc_signatures.py` — every public callable the
-  stub declares must be named in each locale's pages, and each locale must contribute at least 20 of them
-  — together with `scripts/check_doc_signatures.py`, which compares each typed `:::` block against the
-  shipped object (344 blocks across 28 pages measured today). A page missing its directives renders
-  perfectly while showing nothing, and those two are what reddens it.
+  and "the build was green" is not evidence the content arrived. `scripts/build-docs.py` refuses a build
+  whose per-locale nav drops a page, names a missing one or lists one twice (`nav_findings`, run from
+  `main`), but its exit code says nothing about whether a directive rendered text, so what answers that
+  question is `tests/test_api_doc_signatures.py` — every public callable the stub declares must be named in
+  each locale's pages, and each locale must contribute at least 20 of them — together with
+  `scripts/check_doc_signatures.py`, which compares each typed `:::` block against the shipped object
+  (364 blocks across 28 pages measured 2027-01-01; `tests/test_agents_claims_gate.py` keeps the count
+  honest). A page missing its directives renders perfectly while showing nothing, and those two are what
+  reddens it.
 - This file is gated. `scripts/check_hole_claims.py` asserts that every quality-hole id named here or in
   `CLAUDE.md`, and every one named inside the `[Unreleased]` block of the five changelog mirrors, is an id the
   matrix measures right now, because for a milestone this file described a closed gap as open and nothing read
@@ -222,7 +224,7 @@ Learnings from the initial CLI implementation (2026-08):
     - Every successful command still raises `SystemExit(0)` under the default `result_action`; tests must swallow exit 0 and propagate nonzero.
     - Do NOT use `cyclopts.types.StdioPath` — it requires Python 3.12+ (Path subclassing) while the `cli` extra targets 3.10+. Use plain `str` params with `Parameter(allow_leading_hyphen=True)` so the bare `-` token parses positionally, and route through `_io.is_stdio()`.
     - Parameters whose value may start with `-` (e.g. negative numbers in `set`) need `Parameter(allow_leading_hyphen=True)`.
-- **CLI surface is complete** (verified 2026-09, supersedes the 2026-08 "known boundaries" list): multi-document is exposed via `-A/--all-docs` on fmt/get/set/delete/rename/validate/to-json; `sort-keys`, `move`, `frontmatter`, and `compliance` are first-class subcommands; `validate` disambiguates schema source with mutually exclusive `--schema` / `--schema-file` flags (no filename probe). Remaining boundaries: `move`'s destination must already exist (no auto-create); `python -m pyrs_yaml.compliance` still exists as a legacy entry point alongside the subcommand. All edit/query commands now accept `-A/--all-docs` for multi-document streams.
+- **CLI surface is complete** (verified 2026-09, supersedes the 2026-08 "known boundaries" list): multi-document is exposed via `-A/--all-docs` on fmt/get/set/delete/rename/validate/to-json; `sort-keys`, `move`, `frontmatter`, and `compliance` are first-class subcommands; `validate` disambiguates schema source with mutually exclusive `--schema` / `--schema-file` flags (no filename probe). Remaining boundaries: `move`'s destination must already exist (no auto-create); the old `python -m pyrs_yaml.compliance` entry point is gone (removed when the `compliance` subcommand replaced it, so `compliance.py` has no `__main__` block). All edit/query commands now accept `-A/--all-docs` for multi-document streams.
 - **Docs cross-page anchors**: localized pages translate headings, so slug fragments like `editing.md#path-syntax` only resolve in `docs/en`. Link to the bare page for zh/ja/ko, or add an explicit `{ #id }` to the target heading first (per `DOCS_STANDARDS.md`; strict builds fail on missing anchors).
 
 ## Boundaries
