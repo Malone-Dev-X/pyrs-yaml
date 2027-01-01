@@ -18,6 +18,14 @@ status: new
 
 #### 수정
 
+- **AGENTS.md의 문서 도구 관련 주장이 실제 트리와 일치하도록 수정** ——
+  `scripts/build-docs.py`가 zensical 종료 코드만 보고하고 "함수 3개, 자체 계수 없음"이라고 적었지만
+  실제로는 최상위 함수가 5개이며 빌드 전에 `nav_findings` 게이트를 실행합니다. 서명 블록을 344개로
+  적었지만 `check_doc_signatures.py`는 같은 28개 페이지에서 364개를 읽으며,
+  `python -m pyrs_yaml.compliance`를 여전히 존재하는 레거시 진입점이라 적었지만 d4d64bc39가 그
+  `__main__` 블록을 제거했습니다. 새 `tests/test_agents_claims_gate.py`가 각 주장을 트리에서 다시
+  도출합니다.
+
 - **사이트 전체 i18n 문서가 실제 빌드 결과를 설명하도록 수정** —— 4개 언어의
   `docs/<locale>/contributing/site-i18n.md`가 빌드되지 않는 `/zh-CN/` URL과 `docs/zh-CN/`
   디렉터리, 공유 내비게이션(실제로는 `scripts/build-docs.py`가 각 로케일을 자체 `LOCALE_NAV`를

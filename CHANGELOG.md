@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **AGENTS.md's docs-tooling claims now match the tree** — it said `scripts/build-docs.py`
+  reported zensical's exit code "and nothing else (three functions, no counting of its own)" when
+  the script defined five functions and ran the `nav_findings` gate, cited 344 typed signature
+  blocks where `check_doc_signatures.py` reads 364 across the same 28 pages, and called
+  `python -m pyrs_yaml.compliance` a still-existing legacy entry point though d4d64bc39 removed
+  its `__main__` block. `tests/test_agents_claims_gate.py` derives each claim from the tree.
+
 - **Site-wide i18n docs now describe the built site, not a shared MkDocs one** — the four
   `docs/<locale>/contributing/site-i18n.md` pages named `/zh-CN/` URLs and `docs/zh-CN/`
   directories the build never produces, a shared navigation where `scripts/build-docs.py` builds

@@ -20,6 +20,12 @@ status: new
 
 #### 修复
 
+- **AGENTS.md 的文档工具链声称现已与仓库一致** —— 它写着 `scripts/build-docs.py` 只报告
+  zensical 的退出码、“没有自身计数（三个函数）”，而脚本实际定义五个顶层函数并在构建前运行
+  `nav_findings` 门禁；引用 344 个签名块，而 `check_doc_signatures.py` 在同样 28 个 API 页上读到
+  364 个；还把 `python -m pyrs_yaml.compliance` 称为仍存在的 legacy 入口，但 d4d64bc39 已删除其
+  `__main__` 块。新增 `tests/test_agents_claims_gate.py` 从目录树重新推导这些声称。
+
 - **站级 i18n 文档现已描述真实构建结果，而不是共享的 MkDocs 站点** —— 四语
   `docs/<locale>/contributing/site-i18n.md` 曾写构建不会产出的 `/zh-CN/` URL 与 `docs/zh-CN/`
   目录、“共享一份导航”（实际 `scripts/build-docs.py` 把每个语言作为独立 Zensical 站点构建并各带
